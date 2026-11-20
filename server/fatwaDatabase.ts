@@ -13,7 +13,7 @@ export interface FallbackFatwa {
 
 export const FALLBACK_FATWAS: FallbackFatwa[] = [
   {
-    keywords: ["injection", "ইনজেকশন", "স্যালাইন", "drip", "রোজা", "fast", "fasting", "ইনজেকশান"],
+    keywords: ["injection", "ইনজেকশন", "স্যালাইন", "iv drip", "ইনজেকশান"],
     questionBn: "রোজা রাখা অবস্থায় ইনজেকশন বা স্যালাইন নিলে কি রোজা ভেঙ্গে যাবে?",
     questionEn: "Does receiving an injection or IV drip invalidate the fast in Ramadan?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -66,7 +66,7 @@ IslamQA fatwas #37761 and #2299 reference the consensus of contemporary scholars
     ],
   },
   {
-    keywords: ["sleep", "ঘুম", "ভুল", "কাজা", "forget", "missed prayer", "নামাজ", "সালাত", "prayer"],
+    keywords: ["oversleep", "overslept", "কাজা নামাজ", "নামাজ কাজা", "missed prayer", "missed prayers", "ছুটে গেলে নামাজ"],
     questionBn: "ঘুম বা অনিচ্ছাকৃত ভুলে নামাজ ছুটে গেলে কীভাবে তা আদায় করতে হবে?",
     questionEn: "What is the ruling on missed prayers due to oversleeping or forgetfulness?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -112,7 +112,7 @@ IslamQA notes that a common misconception is waiting until the same prayer the f
     ],
   },
   {
-    keywords: ["airplane", "plane", "travel", "বিমান", "ট্রেন", "গাড়ি", "সফর", "যানবাহন", "flying"],
+    keywords: ["airplane prayer", "pray on plane", "pray on an airplane", "বিমানে নামাজ", "বিমানে সালাত", "ট্রেনে নামাজ", "চলন্ত বিমান"],
     questionBn: "চলন্ত বিমান, ট্রেন বা গাড়িতে নামাজের ওয়াক্ত চলে যাওয়ার উপক্রম হলে কীভাবে সালাত আদায় করবে?",
     questionEn: "How to pray while traveling on an airplane or moving vehicle if the time is expiring?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -167,7 +167,7 @@ Use the in-flight entertainment flight path map to locate the direction of Makka
     ],
   },
   {
-    keywords: ["shares", "stocks", "trading", "crypto", "শেয়ার", "স্টক", "ট্রেডিং", "সুদ", "riba", "finance", "invest"],
+    keywords: ["buying shares", "stock market", "শেয়ার বাজার", "শেয়ার বাজার", "শেয়ার ব্যবসা", "স্টক ট্রেডিং"],
     questionBn: "শেয়ার ব্যবসা এবং আধুনিক বাণিজ্যিক বিনিয়োগ সম্পর্কে ইসলামকিউএ এর ফতোয়া কী?",
     questionEn: "What is the Islamic ruling on trading shares, stocks, and investments according to IslamQA?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -214,7 +214,7 @@ IslamQA cites the resolutions of international Fiqh academies:
     ],
   },
   {
-    keywords: ["drawing", "digital art", "ড্রয়িং", "ড্রইং", "অ্যানিমেশন", "ছবি", "কার্টুন", "illustration"],
+    keywords: ["drawing faces", "digital drawing", "ডিজিটাল ড্রয়িং", "মুখমণ্ডল আঁকা", "প্রাণীর ছবি আঁকা", "character illustration"],
     questionBn: "ডিজিটাল ড্রয়িং এবং প্রাণীর মুখাবয়ব আঁকার ব্যাপারে শরীয়তের সুনির্দিষ্ট বিধান কী?",
     questionEn: "What is the ruling on digital drawing and character illustration according to IslamQA?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -251,7 +251,7 @@ IslamQA notes that if the facial features are omitted or blurred so that the fig
     ],
   },
   {
-    keywords: ["wudhu", "doubt", "অজু", "ওয়াসওয়াসা", "সন্দেহ", "বায়ু", "বাতাস", "gas"],
+    keywords: ["doubt wudhu", "doubt wudu", "waswas", "অজু সন্দেহ", "অজুর সন্দেহ", "ওয়াসওয়াসা", "ওয়াসওয়াসা"],
     questionBn: "অজু ভেঙেছে কি না এ বিষয়ে মনে সন্দেহ বা ওয়াসওয়াসা সৃষ্টি হলে করণীয় কী?",
     questionEn: "What should a person do if they doubt whether wudhu is broken or if gas has passed?",
     answerBn: `### ১. মূল হুকুম ও সারসংক্ষেপ (Verdict Summary)
@@ -355,10 +355,17 @@ Due to the strong taste and likelihood of inadvertently swallowing residue, it i
 ];
 
 export function findMatchingFatwa(query: string, language: string = "auto"): FallbackFatwa | null {
-  const normalized = query.toLowerCase();
+  const normalized = (query || "").toLowerCase().trim();
+  if (!normalized) return null;
   for (const fatwa of FALLBACK_FATWAS) {
     for (const kw of fatwa.keywords) {
-      if (normalized.includes(kw.toLowerCase())) {
+      const k = kw.toLowerCase().trim();
+      if (/^[a-z0-9\s\-']+$/i.test(k)) {
+        const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i").test(normalized)) {
+          return fatwa;
+        }
+      } else if (normalized.includes(k)) {
         return fatwa;
       }
     }

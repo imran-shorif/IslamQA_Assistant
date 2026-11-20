@@ -106,8 +106,14 @@ export const SourceCard: React.FC<SourceCardProps> = ({ source, index, language 
 
         {/* Primary CTA Button */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="text-[11px] text-stone-400 dark:text-stone-500 font-medium hidden xs:inline">
-            islamqa.info
+          <span className="text-[11px] text-stone-400 dark:text-stone-500 font-medium hidden xs:inline truncate max-w-[140px]">
+            {(() => {
+              try {
+                return new URL(source.url).hostname.replace(/^www\./, "");
+              } catch {
+                return isIslamQADomain ? "islamqa.info" : "verified source";
+              }
+            })()}
           </span>
           <button
             type="button"

@@ -72,7 +72,7 @@ export const HANAFI_ISLAMQA_DATABASE: HanafiFatwaRecord[] = [
     titleEn: "Does Fasting Become Void by Using Eye Drops? (Hanafi)",
     titleBn: "হানাফী মাযহাবে রোজা অবস্থায় চোখে ড্রপ বা সুরমা ব্যবহারের বিধান",
     sourceCenter: "Jamia Binoria (IslamQA.org Hanafi)",
-    keywords: ["eye drops", "eyes", "surma", "kohl", "চোখের ড্রপ", "চোখে ড্রপ", "সুরমা", "চোখ"],
+    keywords: ["eye drops", "eye drop", "surma", "kohl", "চোখের ড্রপ", "চোখে ড্রপ", "সুরমা"],
     rulingSummaryBn: "হানাফী ফিকহ অনুযায়ী চোখে ড্রপ দিলে বা সুরমা লাগালে রোজা ভাঙে না; এমনকি যদি ড্রপের স্বাদ গলায় অনুভূত হয় তবুও রোজা বিশুদ্ধ থাকবে। ইমাম আবু হানিফা (রহ.)-এর মতে চোখ সরাসরি পাকস্থলীর সাধারণ পথ নয়।",
     rulingSummaryEn: "According to Imam Abu Hanifah and the Hanafi school, eye drops do not invalidate the fast, even if the taste is detected in the throat, as the eye is not considered an open pathway to the body cavity.",
   },
@@ -213,7 +213,7 @@ export const HANAFI_ISLAMQA_DATABASE: HanafiFatwaRecord[] = [
     titleEn: "Does Blood Break Wudu or Invalidate Salah? (Hanafi)",
     titleBn: "হানাফী মাযহাবে শরীর থেকে রক্ত প্রবাহিত হলে অজু ভঙ্গের বিধান",
     sourceCenter: "Darul Iftaa Chicago (IslamQA.org Hanafi)",
-    keywords: ["blood", "bleeding", "mosquito", "cut", "wudu break", "রক্ত", "রক্তপাত", "অজু রক্ত", "মশার রক্ত"],
+    keywords: ["blood wudu", "bleeding wudu", "mosquito blood", "wound blood", "রক্তপাত অজু", "অজু রক্ত", "মশার রক্ত", "শরীর থেকে রক্ত"],
     rulingSummaryBn: "হানাফী মাযহাবে শরীর থেকে রক্ত বা পুঁজ বের হয়ে এমন জায়গায় গড়িয়ে পড়লে যা ধৌত করা আবশ্যক, তবেই অজু ভেঙ্গে যায়। রক্ত যদি না গড়ায় তবে অজু নষ্ট হয় না। মশার রক্ত অজু ভাঙে না।",
     rulingSummaryEn: "In the Hanafi madhhab, blood exiting the body breaks Wudu only if it flows beyond its point of exit. Non-flowing blood or mosquito blood does not break Wudu.",
   },
@@ -317,7 +317,7 @@ export const HANAFI_ISLAMQA_DATABASE: HanafiFatwaRecord[] = [
     titleEn: "Hanafi Ruling on Eating Prawns and Shrimps",
     titleBn: "হানাফী মাযহাবে চিংড়ি মাছ ভক্ষণের বিশুদ্ধ শারঈ ফতোয়া",
     sourceCenter: "Council of Ulama (IslamQA.org Hanafi)",
-    keywords: ["prawn", "shrimp", "seafood", "fish", "চিংড়ি", "চিংড়ি মাছ", "চিংড়ি হানাফী"],
+    keywords: ["prawn", "prawns", "shrimp", "shrimps", "seafood", "চিংড়ি", "চিংড়ি", "চিংড়ি মাছ", "চিংড়ি হানাফী"],
     rulingSummaryBn: "হানাফী ফিকহে জলজ প্রাণীর মধ্যে কেবল 'মাছ' (সামাক) খাওয়া হালাল। অধিকাংশ হানাফী ফুকাহায়ে কেরাম চিংড়িকে মাছের অন্তর্ভুক্ত গণ্য করায় তা খাওয়া জায়েজ ও বৈধ।",
     rulingSummaryEn: "In the Hanafi school, only aquatic creatures classified as fish (Samak) are permissible. The vast majority of contemporary Hanafi scholars classify prawns/shrimps as fish, making them Halal to consume.",
   },
@@ -380,39 +380,61 @@ export const HANAFI_ISLAMQA_DATABASE: HanafiFatwaRecord[] = [
     titleEn: "Tattoos and Micro-pigmentation in Hanafi Fiqh",
     titleBn: "হানাফী ফতোয়ায় শরীরে ট্যাটু বা উল্কি আঁকার নিষেধাজ্ঞা ও বিধান",
     sourceCenter: "Darul Iftaa Birmingham (IslamQA.org Hanafi)",
-    keywords: ["tattoo", "tattoos", "lip tattoo", "ink", "ট্যাটু", "উল্কি", "শরীরে ট্যাটু"],
+    keywords: ["tattoo", "tattoos", "lip tattoo", "micro-pigmentation", "ট্যাটু", "উল্কি", "শরীরে ট্যাটু"],
     rulingSummaryBn: "হানাফী ফিকহে সুই ফুটিয়ে ত্বকের নিচে স্থায়ী কালি প্রবেশ করিয়ে ট্যাটু করা সম্পূর্ণ হারাম ও অভিশপ্ত। অস্থায়ী মেহেদি বা স্টিকার যা চামড়ার নিচে রক্ত ও কালি জমাট বাঁধায় না তা বৈধ।",
     rulingSummaryEn: "Permanent tattooing involving needle piercing and ink beneath the skin is strictly prohibited (Haram) in Hanafi fiqh based on explicit Sahih Hadiths. Non-toxic temporary henna surface stains are allowed.",
   },
 ];
 
 /**
+ * Matches a keyword against text using strict word boundaries for Latin/ASCII terms
+ * so short words (e.g., "fast", "art", "cut") never falsely match substrings.
+ */
+function matchesKeyword(lowerText: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase().trim();
+  if (!kw) return false;
+  // If purely ASCII/Latin characters, enforce word boundaries
+  if (/^[a-z0-9\s\-']+$/i.test(kw)) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+    return regex.test(lowerText);
+  }
+  return lowerText.includes(kw);
+}
+
+/**
  * Smart Topical Matcher for Hanafi Queries:
- * Scans user inquiry and returns the best exact verified Hanafi fatwas from IslamQA.org!
+ * Scans ONLY the user's question (never the full AI output) and returns genuinely
+ * matching verified Hanafi fatwas from IslamQA.org.
+ * Returns [] if no cached record closely matches, so live Google Search Grounding
+ * can retrieve the exact relevant article instead of attaching unrelated fatwas.
  */
 export function findTopicalHanafiFatwas(
-  combinedText: string,
+  userQuestion: string,
   preferredLang: "bn" | "en" | "ar" | "ur" = "bn"
 ): { title: string; url: string; questionNo?: string; verified: boolean }[] {
-  const lower = combinedText.toLowerCase();
+  const lower = (userQuestion || "").toLowerCase().trim();
+  if (!lower) return [];
 
-  // Score each fatwa record by matched keywords
+  // Score each fatwa record strictly against the user's actual question
   const scored = HANAFI_ISLAMQA_DATABASE.map((record) => {
     let score = 0;
     for (const kw of record.keywords) {
-      if (lower.includes(kw.toLowerCase())) {
-        score += 2;
+      if (matchesKeyword(lower, kw)) {
+        // Multi-word or longer specific keywords earn higher confidence
+        score += kw.includes(" ") || kw.length >= 6 ? 3 : 2;
       }
     }
-    if (lower.includes(record.slug.replace(/-/g, " "))) {
-      score += 4;
+    const slugPhrase = record.slug.replace(/-/g, " ");
+    if (lower.includes(slugPhrase)) {
+      score += 5;
     }
     return { record, score };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
-  const matched = scored.filter((s) => s.score > 0);
+  const matched = scored.filter((s) => s.score >= 2);
 
   if (matched.length > 0) {
     return matched.slice(0, 3).map((m) => ({
@@ -423,19 +445,6 @@ export function findTopicalHanafiFatwas(
     }));
   }
 
-  // Default fallback for Hanafi: Top foundational Hanafi fatwas from IslamQA.org
-  return [
-    {
-      title: preferredLang === "bn" ? HANAFI_ISLAMQA_DATABASE[0].titleBn : HANAFI_ISLAMQA_DATABASE[0].titleEn,
-      url: HANAFI_ISLAMQA_DATABASE[0].url,
-      questionNo: HANAFI_ISLAMQA_DATABASE[0].id,
-      verified: true,
-    },
-    {
-      title: preferredLang === "bn" ? HANAFI_ISLAMQA_DATABASE[9].titleBn : HANAFI_ISLAMQA_DATABASE[9].titleEn,
-      url: HANAFI_ISLAMQA_DATABASE[9].url,
-      questionNo: HANAFI_ISLAMQA_DATABASE[9].id,
-      verified: true,
-    },
-  ];
+  // Never inject unrelated fatwas (like toothpaste or missed prayers) when topic doesn't match
+  return [];
 }

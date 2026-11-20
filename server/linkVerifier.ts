@@ -1,8 +1,7 @@
-import { APPROVED_DOMAINS, APPROVED_PORTALS } from "./madhhabPortals";
+import { APPROVED_DOMAINS, getPortalsForSelection } from "./madhhabPortals";
 import {
   HANAFI_ISLAMQA_DATABASE,
   findTopicalHanafiFatwas,
-  HanafiFatwaRecord,
 } from "./hanafiFatwaArchive";
 
 export interface VerifiedSource {
@@ -10,96 +9,29 @@ export interface VerifiedSource {
   url: string;
   questionNo?: string;
   verified: boolean;
+  fromGrounding?: boolean;
+  priority?: number;
 }
 
-export function getApprovedPortalInfo(url: string, lang: string = "bn"): { name: string; domain: string } | null {
-  if (!url || typeof url !== "string") return null;
-  const lower = url.toLowerCase();
-
-  // Exact Hanafi fatwa article on IslamQA.org
-  if (lower.includes("islamqa.org/hanafi/")) {
-    const match = HANAFI_ISLAMQA_DATABASE.find(
-      (h) => lower.includes(h.url.toLowerCase()) || lower.includes(h.slug)
-    );
-    if (match) {
-      return {
-        name: lang === "en" ? `${match.titleEn} (IslamQA.org)` : `${match.titleBn} (ইসলামকিউএ হানাফী)`,
-        domain: "islamqa.org",
-      };
-    }
-    return { name: lang === "en" ? "IslamQA.org (Hanafi Fatwa)" : "ইসলামকিউএ ডট ওআরজি (হানাফী ফতোয়া)", domain: "islamqa.org" };
-  }
-
-  if (lower.includes("darulifta-deoband.com")) {
-    return { name: lang === "en" ? "Darul Uloom Deoband (Darul Ifta)" : "দারুল উলূম দেওবন্দ দারুল ইফতা", domain: "darulifta-deoband.com" };
-  }
-  if (lower.includes("alpha.hanafifiqh.net") || lower.includes("hanafifiqh.net")) {
-    return { name: lang === "en" ? "Hanafi Fiqh BD" : "হানাফী ফিকহ বিডি", domain: "hanafifiqh.net" };
-  }
-  if (lower.includes("banuri.edu.pk")) {
-    return { name: lang === "en" ? "Darul Uloom Banuri Town (Darul Ifta)" : "জামিয়া বিন্নুরী টাউন দারুল ইফতা", domain: "banuri.edu.pk" };
-  }
-  if (lower.includes("iqa.info")) {
-    return { name: lang === "en" ? "IQA - Islamic Q&A (Sheikh Ahmadullah)" : "আইকিউএ (শায়খ আহমাদুল্লাহ)", domain: "iqa.info" };
-  }
-  if (lower.includes("islamqa.org/category/hanafi")) {
-    return { name: lang === "en" ? "IslamQA.org (Hanafi Section)" : "ইসলামকিউএ ডট ওআরজি (হানাফী)", domain: "islamqa.org" };
-  }
-  if (lower.includes("islamqa.org/category/shafii")) {
-    return { name: lang === "en" ? "IslamQA.org (Shafi'i Section)" : "ইসলামকিউএ ডট ওআরজি (শাফেয়ী)", domain: "islamqa.org" };
-  }
-  if (lower.includes("islamqa.org/category/maliki")) {
-    return { name: lang === "en" ? "IslamQA.org (Maliki Section)" : "ইসলামকিউএ ডট ওআরজি (মালিকী)", domain: "islamqa.org" };
-  }
-  if (lower.includes("islamqa.org/category/hanbali")) {
-    return { name: lang === "en" ? "IslamQA.org (Hanbali Section)" : "ইসলামকিউএ ডট ওআরজি (হাম্বলী)", domain: "islamqa.org" };
-  }
-  if (lower.includes("islamqa.org")) {
-    return { name: lang === "en" ? "IslamQA.org Multi-Madhhab Archive" : "ইসলামকিউএ ডট ওআরজি ফিকহ ডাটাবেজ", domain: "islamqa.org" };
-  }
-  if (lower.includes("aliftaa.jo")) {
-    return { name: lang === "en" ? "General Department of Iftaa (Jordan)" : "জর্ডান রাষ্ট্রীয় দারুল ইফতা (শাফেয়ী ধারা)", domain: "aliftaa.jo" };
-  }
-  if (lower.includes("shafifiqh.org")) {
-    return { name: lang === "en" ? "ShafiiFiqh.org Platform" : "শাফেয়ী ফিকহ ডট ওআরজি", domain: "shafifiqh.org" };
-  }
-  if (lower.includes("binbayyah.net")) {
-    return { name: lang === "en" ? "BinBayyah.net (Sheikh Abdullah bin Bayyah)" : "শায়খ আব্দুল্লাহ বিন বাইয়াহ পোর্টাল", domain: "binbayyah.net" };
-  }
-  if (lower.includes("malikifiqhqa.com")) {
-    return { name: lang === "en" ? "Maliki Fiqh Q&A" : "মালিকী ফিকহ কিউএ", domain: "malikifiqhqa.com" };
-  }
-  if (lower.includes("malikimadhab.org")) {
-    return { name: lang === "en" ? "Maliki Madhab Portal" : "মালিকী মাযহাব পোর্টাল", domain: "malikimadhab.org" };
-  }
-  if (lower.includes("alifta.gov.sa")) {
-    return { name: lang === "en" ? "General Presidency of Scholarly Research and Ifta (Saudi Arabia)" : "সৌদি আরবের রাষ্ট্রীয় ফতোয়া ও স্থায়ী কমিটি", domain: "alifta.gov.sa" };
-  }
-  if (lower.includes("awqaf.gov.kw")) {
-    return { name: lang === "en" ? "Kuwait Ministry of Awqaf and Islamic Affairs" : "কুয়েত আওকাফ ও ইসলামিক বিষয়ক মন্ত্রণালয়", domain: "awqaf.gov.kw" };
-  }
-  if (lower.includes("hanbalifiqhqa.com")) {
-    return { name: lang === "en" ? "Hanbali Fiqh Q&A" : "হাম্বলী ফিকহ কিউএ", domain: "hanbalifiqhqa.com" };
-  }
-  if (lower.includes("dar-alifta.org")) {
-    return { name: lang === "en" ? "Egypt's Dar Al-Ifta (Al-Azhar Tradition)" : "মিসর রাষ্ট্রীয় দারুল ইফতা (আল-আজহার ঐতিহ্য)", domain: "dar-alifta.org" };
-  }
-  if (lower.includes("islamweb.net")) {
-    return { name: lang === "en" ? "Islamweb.net Fatwa Center" : "ইসলামওয়েব ফতোয়া কেন্দ্র", domain: "islamweb.net" };
-  }
-  if (lower.includes("al-islam.org")) {
-    return { name: lang === "en" ? "Al-Islam.org Ahlul Bayt Digital Library" : "আল-ইসলাম ডিজিটাল লাইব্রেরি", domain: "al-islam.org" };
-  }
-
-  // Any other URL matching APPROVED_DOMAINS
-  for (const dom of APPROVED_DOMAINS) {
-    if (lower.includes(dom)) {
-      return { name: dom, domain: dom };
-    }
-  }
-
-  return null;
+export interface RawCandidateSource {
+  title?: string;
+  url: string;
+  questionNo?: string;
+  fromGrounding?: boolean;
 }
+
+// In-memory cache of live HTTP verification results
+interface CacheEntry {
+  valid: boolean;
+  canonicalUrl?: string;
+  title?: string;
+  questionNo?: string;
+  isGenericHomepage?: boolean;
+  checkedAt: number;
+}
+
+const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 hours
+const verificationCache = new Map<string, CacheEntry>();
 
 export function convertBengaliDigitsToEnglish(str: string): string {
   const bnToEnMap: Record<string, string> = {
@@ -117,10 +49,206 @@ export function convertEnglishDigitsToBengali(str: string): string {
   return str.replace(/[0-9]/g, (digit) => enToBnMap[digit] || digit);
 }
 
-// In-memory cache of verified URLs (url/id -> VerifiedSource or null if 404)
-const verificationCache = new Map<string, { valid: boolean; canonicalUrl?: string; title?: string; questionNo?: string }>();
+export function cleanRawUrl(url: string): string {
+  if (!url) return "";
+  return url
+    .trim()
+    .replace(/[.,;:!?)\]}>'"]+$/, "")
+    .replace(/&amp;/g, "&");
+}
 
-// Pre-seeded comprehensive archive of verified live fatwas (all return HTTP 200 on islamqa.info)
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&#039;|&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&#8217;|&#8216;/g, "'")
+    .replace(/&#8220;|&#8221;/g, '"')
+    .replace(/&#8211;|&#8212;|&ndash;|&mdash;/g, "-")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getHostname(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+export function isDomainApproved(url: string): boolean {
+  const host = getHostname(url);
+  if (!host) return false;
+  return APPROVED_DOMAINS.some((d) => {
+    const cleanDomain = d.toLowerCase().replace(/^www\./, "");
+    return host === cleanDomain || host.endsWith("." + cleanDomain);
+  });
+}
+
+/**
+ * Checks whether a URL belongs to the authorized domains for the user's selected madhhab(s).
+ * Prevents unrelated schools/portals from leaking into school-specific answers.
+ */
+export function isUrlAllowedForSelection(url: string, selectedSources: string[]): boolean {
+  if (!isDomainApproved(url)) return false;
+  if (!selectedSources || selectedSources.length === 0 || selectedSources.includes("all")) {
+    return true;
+  }
+
+  const host = getHostname(url);
+  const lowerUrl = url.toLowerCase();
+
+  // Enforce islamqa.org madhhab path alignment if a specific Sunni school is chosen
+  if (host === "islamqa.org") {
+    const isHanafiPath = lowerUrl.includes("/hanafi/");
+    const isShafiiPath = lowerUrl.includes("/shafii/");
+    const isMalikiPath = lowerUrl.includes("/maliki/");
+    const isHanbaliPath = lowerUrl.includes("/hanbali/");
+    if (isHanafiPath && !selectedSources.includes("hanafi")) return false;
+    if (isShafiiPath && !selectedSources.includes("shafeyi")) return false;
+    if (isMalikiPath && !selectedSources.includes("maliki")) return false;
+    if (isHanbaliPath && !selectedSources.includes("hanbali")) return false;
+  }
+
+  const allowedPortals = getPortalsForSelection(selectedSources);
+  const allowedDomains = new Set(
+    allowedPortals.map((p) => p.domain.toLowerCase().replace(/^www\./, ""))
+  );
+
+  for (const dom of allowedDomains) {
+    if (host === dom || host.endsWith("." + dom)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Detects generic portal homepages, language roots, search pages, or bare category index pages.
+ * We never want to cite a bare homepage as if it were a specific fatwa article.
+ */
+export function isGenericOrHomepageUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+
+    if (!path || path === "" || /^\/(en|bn|ar|ur|home|index\.html|index\.php|darulifta|fatwa|fatwas|answers|about|about-maliki-fiqh)$/.test(path)) {
+      return true;
+    }
+    if (host === "islamqa.org" && /^\/category\/(hanafi|shafii|maliki|hanbali)$/.test(path)) {
+      return true;
+    }
+    if (host === "islamqa.info" && !/\/answers\/\d+/.test(path)) {
+      return true;
+    }
+    if (host === "aliftaa.jo" && parsed.search.includes("ArticleId=5949")) {
+      return true;
+    }
+    if (host === "hmml.org" && path === "/stories/zaydi-manuscripts") {
+      return true;
+    }
+    if (path.includes("/search") || parsed.search.includes("?s=")) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function getApprovedPortalInfo(url: string, lang: string = "bn"): { name: string; domain: string } | null {
+  if (!url || typeof url !== "string") return null;
+  const lower = url.toLowerCase();
+
+  if (lower.includes("islamqa.org/hanafi/")) {
+    const match = HANAFI_ISLAMQA_DATABASE.find(
+      (h) => lower.includes(h.url.toLowerCase()) || lower.includes(h.slug)
+    );
+    if (match) {
+      return {
+        name: lang === "en" ? `${match.titleEn} (IslamQA.org)` : `${match.titleBn} (ইসলামকিউএ হানাফী)`,
+        domain: "islamqa.org",
+      };
+    }
+    return { name: lang === "en" ? "IslamQA.org (Hanafi Fatwa)" : "ইসলামকিউএ ডট ওআরজি (হানাফী ফতোয়া)", domain: "islamqa.org" };
+  }
+
+  if (lower.includes("darulifta-deoband.com")) {
+    return { name: lang === "en" ? "Darul Uloom Deoband (Darul Ifta)" : "দারুল উলূম দেওবন্দ দারুল ইফতা", domain: "darulifta-deoband.com" };
+  }
+  if (lower.includes("hanafifiqh.net")) {
+    return { name: lang === "en" ? "Hanafi Fiqh BD" : "হানাফী ফিকহ বিডি", domain: "hanafifiqh.net" };
+  }
+  if (lower.includes("banuri.edu.pk")) {
+    return { name: lang === "en" ? "Darul Uloom Banuri Town (Darul Ifta)" : "জামিয়া বিন্নুরী টাউন দারুল ইফতা", domain: "banuri.edu.pk" };
+  }
+  if (lower.includes("iqa.info")) {
+    return { name: lang === "en" ? "IQA - Islamic Q&A (Sheikh Ahmadullah)" : "আইকিউএ (শায়খ আহমাদুল্লাহ)", domain: "iqa.info" };
+  }
+  if (lower.includes("islamqa.org/shafii") || lower.includes("islamqa.org/category/shafii")) {
+    return { name: lang === "en" ? "IslamQA.org (Shafi'i)" : "ইসলামকিউএ ডট ওআরজি (শাফেয়ী)", domain: "islamqa.org" };
+  }
+  if (lower.includes("islamqa.org/maliki") || lower.includes("islamqa.org/category/maliki")) {
+    return { name: lang === "en" ? "IslamQA.org (Maliki)" : "ইসলামকিউএ ডট ওআরজি (মালিকী)", domain: "islamqa.org" };
+  }
+  if (lower.includes("islamqa.org/hanbali") || lower.includes("islamqa.org/category/hanbali")) {
+    return { name: lang === "en" ? "IslamQA.org (Hanbali)" : "ইসলামকিউএ ডট ওআরজি (হাম্বলী)", domain: "islamqa.org" };
+  }
+  if (lower.includes("islamqa.org")) {
+    return { name: lang === "en" ? "IslamQA.org" : "ইসলামকিউএ ডট ওআরজি", domain: "islamqa.org" };
+  }
+  if (lower.includes("islamqa.info")) {
+    return { name: lang === "en" ? "IslamQA.info" : "ইসলামকিউএ (IslamQA.info)", domain: "islamqa.info" };
+  }
+  if (lower.includes("aliftaa.jo")) {
+    return { name: lang === "en" ? "General Department of Iftaa (Jordan)" : "জর্ডান রাষ্ট্রীয় দারুল ইফতা", domain: "aliftaa.jo" };
+  }
+  if (lower.includes("shafifiqh.org")) {
+    return { name: lang === "en" ? "ShafiiFiqh.org" : "শাফেয়ী ফিকহ ডট ওআরজি", domain: "shafifiqh.org" };
+  }
+  if (lower.includes("binbayyah.net")) {
+    return { name: lang === "en" ? "BinBayyah.net" : "শায়খ আব্দুল্লাহ বিন বাইয়াহ পোর্টাল", domain: "binbayyah.net" };
+  }
+  if (lower.includes("malikifiqhqa.com")) {
+    return { name: lang === "en" ? "Maliki Fiqh Q&A" : "মালিকী ফিকহ কিউএ", domain: "malikifiqhqa.com" };
+  }
+  if (lower.includes("malikimadhab.org")) {
+    return { name: lang === "en" ? "Maliki Madhab Portal" : "মালিকী মাযহাব পোর্টাল", domain: "malikimadhab.org" };
+  }
+  if (lower.includes("alifta.gov.sa")) {
+    return { name: lang === "en" ? "Saudi General Presidency of Ifta" : "সৌদি আরবের রাষ্ট্রীয় ফতোয়া বোর্ড", domain: "alifta.gov.sa" };
+  }
+  if (lower.includes("awqaf.gov.kw")) {
+    return { name: lang === "en" ? "Kuwait Ministry of Awqaf" : "কুয়েত আওকাফ মন্ত্রণালয়", domain: "awqaf.gov.kw" };
+  }
+  if (lower.includes("hanbalifiqhqa.com")) {
+    return { name: lang === "en" ? "Hanbali Fiqh Q&A" : "হাম্বলী ফিকহ কিউএ", domain: "hanbalifiqhqa.com" };
+  }
+  if (lower.includes("dar-alifta.org")) {
+    return { name: lang === "en" ? "Egypt's Dar Al-Ifta (Al-Azhar)" : "মিসর দারুল ইফতা (আল-আজহার)", domain: "dar-alifta.org" };
+  }
+  if (lower.includes("islamweb.net")) {
+    return { name: lang === "en" ? "Islamweb.net Fatwa Center" : "ইসলামওয়েব ফতোয়া কেন্দ্র", domain: "islamweb.net" };
+  }
+  if (lower.includes("al-islam.org")) {
+    return { name: lang === "en" ? "Al-Islam.org" : "আল-ইসলাম ডিজিটাল লাইব্রেরি", domain: "al-islam.org" };
+  }
+  if (lower.includes("alorwahalwuthqa.com")) {
+    return { name: lang === "en" ? "Al-Urwah al-Wuthqa al-Zaydiyyah" : "আল-উরওয়াহ আল-উসকা আয-যায়দিইয়্যাহ", domain: "alorwahalwuthqa.com" };
+  }
+
+  for (const dom of APPROVED_DOMAINS) {
+    if (lower.includes(dom)) {
+      return { name: dom, domain: dom };
+    }
+  }
+  return null;
+}
+
+// Pre-seeded verified live fatwas on islamqa.info (English canonical URLs; non-English locales verified on demand!)
 export const KNOWN_VERIFIED: Record<string, { title: string; url: string; titleBn: string }> = {
   "37761": {
     title: "Cannot Fast Due to Illness: What to Do?",
@@ -264,37 +392,295 @@ export const KNOWN_VERIFIED: Record<string, { title: string; url: string; titleB
   },
 };
 
-// Populate initial cache for all languages
+// Pre-seed ONLY verified English URLs for KNOWN_VERIFIED and verified Hanafi archive URLs
+// (Other locales like /bn/, /ar/, /ur/ are live-checked so we never emit a 404 translation URL!)
 for (const [id, data] of Object.entries(KNOWN_VERIFIED)) {
-  const bnUrl = `https://islamqa.info/bn/answers/${id}`;
-  const enUrl = data.url;
-  verificationCache.set(`${id}_bn`, { valid: true, canonicalUrl: bnUrl, title: data.titleBn, questionNo: id });
-  verificationCache.set(`${id}_en`, { valid: true, canonicalUrl: enUrl, title: data.title, questionNo: id });
-  verificationCache.set(`${id}_ar`, { valid: true, canonicalUrl: `https://islamqa.info/ar/answers/${id}`, title: data.title, questionNo: id });
-  verificationCache.set(enUrl, { valid: true, canonicalUrl: enUrl, title: data.title, questionNo: id });
-  verificationCache.set(bnUrl, { valid: true, canonicalUrl: bnUrl, title: data.titleBn, questionNo: id });
+  verificationCache.set(data.url, {
+    valid: true,
+    canonicalUrl: data.url,
+    title: data.title,
+    questionNo: id,
+    checkedAt: Number.MAX_SAFE_INTEGER,
+  });
 }
 
-// Populate initial cache for Hanafi IslamQA.org archive
 for (const h of HANAFI_ISLAMQA_DATABASE) {
-  const successItem = {
+  verificationCache.set(h.url, {
     valid: true,
     canonicalUrl: h.url,
-    title: h.titleBn,
+    title: h.titleEn,
     questionNo: h.id,
-  };
-  verificationCache.set(h.url, successItem);
-  verificationCache.set(`${h.id}_hanafi`, successItem);
-  verificationCache.set(h.slug, successItem);
+    checkedAt: Number.MAX_SAFE_INTEGER,
+  });
+}
+
+function getCached(key: string): CacheEntry | null {
+  const entry = verificationCache.get(key);
+  if (!entry) return null;
+  if (entry.checkedAt !== Number.MAX_SAFE_INTEGER && Date.now() - entry.checkedAt > CACHE_TTL_MS) {
+    verificationCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function isSoft404Html(title: string, bodySnippet: string): boolean {
+  const combinedTitle = (title || "").toLowerCase();
+  if (
+    /\b404\b/.test(combinedTitle) ||
+    combinedTitle.includes("page not found") ||
+    combinedTitle.includes("not found") ||
+    combinedTitle.includes("nothing found") ||
+    combinedTitle.includes("page doesn't exist") ||
+    combinedTitle.includes("error 404") ||
+    combinedTitle.includes("পৃষ্ঠাটি পাওয়া যায়নি") ||
+    combinedTitle.includes("পৃষ্ঠাটি পাওয়া যায়নি") ||
+    combinedTitle.includes("الصفحة غير موجودة") ||
+    combinedTitle.includes("غير موجود") ||
+    combinedTitle.includes("صفحہ موجود نہیں")
+  ) {
+    return true;
+  }
+
+  // Check primary H1/heading for soft 404
+  const h1Match = bodySnippet.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  if (h1Match) {
+    const h1Text = h1Match[1].replace(/<[^>]+>/g, "").toLowerCase().trim();
+    if (
+      h1Text === "404" ||
+      h1Text.includes("404") ||
+      h1Text.includes("page not found") ||
+      h1Text.includes("nothing found") ||
+      h1Text.includes("not found")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function extractCleanTitle(html: string, url: string): string | undefined {
+  // Prefer og:title or <title>
+  const ogMatch =
+    html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+  const titleTagMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+  const raw = (ogMatch && ogMatch[1]) || (titleTagMatch && titleTagMatch[1]) || "";
+  if (!raw) return undefined;
+
+  const cleaned = decodeHtmlEntities(raw)
+    .replace(/\s*[-|–—]\s*(Islam-QA|Islam Question & Answer|IslamQA\.org|IslamQA|Islamweb|ইসলাম জিজ্ঞাসা ও জবাব).*$/i, "")
+    .trim();
+
+  if (!cleaned || cleaned.toLowerCase() === "just a moment..." || cleaned.toLowerCase().includes("attention required")) {
+    return undefined;
+  }
+  return cleaned;
+}
+
+function extractQuestionNoFromUrl(url: string): string | undefined {
+  const infoMatch = url.match(/islamqa\.info\/(?:[a-z]{2}\/)?answers\/(\d+)/i);
+  if (infoMatch) return infoMatch[1];
+  const orgMatch = url.match(/islamqa\.org\/(?:hanafi|shafii|maliki|hanbali)\/[^/]+\/(\d+)\//i);
+  if (orgMatch) return orgMatch[1];
+  return undefined;
 }
 
 /**
- * Checks via HTTP GET whether an IslamQA URL exists and returns HTTP 200.
- * If valid, extracts canonical URL and real article title.
+ * Fetches a URL live (following redirects, including Vertex AI Search grounding redirects),
+ * checks HTTP status, detects soft-404s and dead-link homepage redirects, and extracts real title.
+ */
+async function fetchAndInspectUrl(
+  targetUrl: string,
+  options: { fromGrounding?: boolean; timeoutMs?: number } = {}
+): Promise<{
+  ok: boolean;
+  finalUrl: string;
+  title?: string;
+  status?: number;
+}> {
+  const timeoutMs = options.timeoutMs ?? 5000;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    const res = await fetch(targetUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,bn;q=0.8,ar;q=0.7",
+      },
+    });
+
+    const finalUrl = res.url || targetUrl;
+    const status = res.status;
+
+    // Read up to ~64KB of HTML to inspect title & soft-404 without downloading huge bodies
+    let htmlChunk = "";
+    try {
+      const reader = res.body?.getReader();
+      if (reader) {
+        const decoder = new TextDecoder("utf-8", { fatal: false });
+        let bytes = 0;
+        while (bytes < 65536) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          htmlChunk += decoder.decode(value, { stream: true });
+          bytes += value.byteLength;
+        }
+        reader.cancel().catch(() => {});
+      }
+    } catch {
+      // Ignore body read abort
+    } finally {
+      clearTimeout(timer);
+    }
+
+    // Handle Cloudflare bot-challenge 403 ONLY when URL came from real Google Search Grounding
+    const isCloudflareChallenge =
+      status === 403 &&
+      (res.headers.get("cf-mitigated") === "challenge" ||
+        htmlChunk.includes("Just a moment...") ||
+        htmlChunk.includes("cf-browser-verification") ||
+        htmlChunk.includes("challenge-platform"));
+
+    if (isCloudflareChallenge) {
+      if (options.fromGrounding && isDomainApproved(finalUrl) && !isGenericOrHomepageUrl(finalUrl)) {
+        return { ok: true, finalUrl, status };
+      }
+      // Never blindly trust an LLM-invented URL that gets blocked by Cloudflare!
+      return { ok: false, finalUrl, status };
+    }
+
+    if (status < 200 || status >= 300) {
+      return { ok: false, finalUrl, status };
+    }
+
+    const rawTitleMatch = htmlChunk.match(/<title[^>]*>([^<]+)<\/title>/i);
+    const rawTitle = rawTitleMatch ? decodeHtmlEntities(rawTitleMatch[1]) : "";
+
+    if (isSoft404Html(rawTitle, htmlChunk)) {
+      return { ok: false, finalUrl, status };
+    }
+
+    // Check if an article URL silently redirected to a homepage/root page (dead link redirect!)
+    const originalWasSpecific =
+      !targetUrl.includes("vertexaisearch.cloud.google.com") && !isGenericOrHomepageUrl(targetUrl);
+    if (originalWasSpecific && isGenericOrHomepageUrl(finalUrl)) {
+      return { ok: false, finalUrl, status };
+    }
+
+    const title = extractCleanTitle(htmlChunk, finalUrl);
+    return { ok: true, finalUrl, title, status };
+  } catch {
+    return { ok: false, finalUrl: targetUrl };
+  }
+}
+
+/**
+ * Resolves Google Search Grounding redirect URLs (vertexaisearch.cloud.google.com/grounding-api-redirect/...)
+ * in parallel, verifies they return real live non-404 pages on approved domains for the user's selected school,
+ * and returns verified live sources.
+ */
+export async function resolveGroundingChunks(
+  rawChunks: any[],
+  selectedSources: string[],
+  preferredLang: "bn" | "en" | "ar" | "ur" = "bn"
+): Promise<VerifiedSource[]> {
+  if (!Array.isArray(rawChunks) || rawChunks.length === 0) return [];
+
+  // Cap concurrent grounding resolutions to avoid latency spikes
+  const webChunks = rawChunks
+    .filter((c) => c?.web?.uri && typeof c.web.uri === "string")
+    .slice(0, 10);
+
+  const resolvedResults = await Promise.allSettled(
+    webChunks.map(async (chunk): Promise<VerifiedSource | null> => {
+      const uri = cleanRawUrl(chunk.web.uri);
+      const chunkTitle = typeof chunk.web.title === "string" ? chunk.web.title.trim() : "";
+
+      const inspected = await fetchAndInspectUrl(uri, { fromGrounding: true, timeoutMs: 5000 });
+      if (!inspected.ok) return null;
+
+      const finalUrl = cleanRawUrl(inspected.finalUrl);
+      if (!finalUrl || finalUrl.includes("vertexaisearch.cloud.google.com")) return null;
+
+      // Must belong to an approved domain for the user's selected school(s)
+      if (!isUrlAllowedForSelection(finalUrl, selectedSources)) return null;
+
+      // Skip bare homepages or category index pages — we want exact fatwa/article pages
+      if (isGenericOrHomepageUrl(finalUrl)) return null;
+
+      const qNo = extractQuestionNoFromUrl(finalUrl);
+      const portalInfo = getApprovedPortalInfo(finalUrl, preferredLang);
+
+      // Prefer the live HTML title, then grounding chunk title (if it's not just a domain name), then portal label
+      let title = inspected.title;
+      if (!title && chunkTitle && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(chunkTitle)) {
+        title = chunkTitle;
+      }
+      if (!title) {
+        title = qNo
+          ? `Fatwa #${qNo}`
+          : portalInfo?.name || getHostname(finalUrl);
+      }
+
+      // Priority boost for primary school archive
+      let priority = 50;
+      const lower = finalUrl.toLowerCase();
+      if (selectedSources.includes("hanafi") && lower.includes("islamqa.org/hanafi/")) {
+        priority = 100;
+      } else if (
+        (selectedSources.includes("hanbali") || selectedSources.includes("salafi")) &&
+        lower.includes("islamqa.info/answers/") || lower.includes("islamqa.info/")
+      ) {
+        priority = 100;
+      } else if (lower.includes("islamqa.org/") || lower.includes("islamqa.info/")) {
+        priority = 80;
+      }
+
+      // Cache verified live URL
+      verificationCache.set(finalUrl, {
+        valid: true,
+        canonicalUrl: finalUrl,
+        title,
+        questionNo: qNo,
+        checkedAt: Date.now(),
+      });
+
+      return {
+        title,
+        url: finalUrl,
+        questionNo: qNo,
+        verified: true,
+        fromGrounding: true,
+        priority,
+      };
+    })
+  );
+
+  const results: VerifiedSource[] = [];
+  for (const r of resolvedResults) {
+    if (r.status === "fulfilled" && r.value) {
+      results.push(r.value);
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Strictly verifies ANY URL (islamqa.info, islamqa.org, or any approved portal) via real HTTP GET.
+ * NEVER blindly marks LLM-generated URLs as valid without confirming a real HTTP 200 non-404 page!
  */
 export async function verifyIslamQAUrl(
   rawUrlOrId: string,
-  preferredLang: "bn" | "en" | "ar" | "ur" = "bn"
+  preferredLang: "bn" | "en" | "ar" | "ur" = "bn",
+  options: { fromGrounding?: boolean; selectedSources?: string[] } = {}
 ): Promise<{
   valid: boolean;
   canonicalUrl?: string;
@@ -305,12 +691,14 @@ export async function verifyIslamQAUrl(
     return { valid: false };
   }
 
-  const trimmed = rawUrlOrId.trim();
+  const trimmed = cleanRawUrl(rawUrlOrId);
+  if (!trimmed) return { valid: false };
 
-  // If it's an IslamQA.org Hanafi URL
+  // 1. Check if it's a known verified Hanafi archive record
   if (trimmed.includes("islamqa.org/hanafi/")) {
     const matched = HANAFI_ISLAMQA_DATABASE.find(
-      (h) => trimmed.toLowerCase().includes(h.url.toLowerCase()) || trimmed.toLowerCase().includes(h.slug)
+      (h) =>
+        trimmed.toLowerCase().replace(/\/+$/, "") === h.url.toLowerCase().replace(/\/+$/, "")
     );
     if (matched) {
       return {
@@ -320,253 +708,252 @@ export async function verifyIslamQAUrl(
         questionNo: matched.id,
       };
     }
-    // Return with portal info
-    const info = getApprovedPortalInfo(trimmed, preferredLang);
-    return {
-      valid: true,
-      canonicalUrl: trimmed,
-      title: info ? info.name : "IslamQA.org (Hanafi)",
-      questionNo: undefined,
-    };
   }
 
-  // Extract Question Number (convert Bengali digits if present)
+  // 2. Check if rawUrlOrId is an IslamQA.info fatwa number or URL
   let id = "";
-  const match = trimmed.match(/\/answers\/(\d+)/i) || trimmed.match(/fatwa\s*#?\s*([০-৯0-9]+)/i);
-  if (match) {
-    id = convertBengaliDigitsToEnglish(match[1]);
-  } else if (/^[০-৯0-9]+$/.test(trimmed)) {
+  const isBareId = /^[০-৯0-9]{2,7}$/.test(trimmed);
+  const isIslamQAInfo = trimmed.toLowerCase().includes("islamqa.info");
+
+  if (isIslamQAInfo) {
+    const m = trimmed.match(/\/answers\/(\d+)/i);
+    if (m) id = m[1];
+  } else if (isBareId) {
     id = convertBengaliDigitsToEnglish(trimmed);
   }
 
-  // Check cache by raw URL or ID + language
-  if (verificationCache.has(trimmed)) {
-    return verificationCache.get(trimmed)!;
-  }
-  if (id && verificationCache.has(`${id}_${preferredLang}`)) {
-    return verificationCache.get(`${id}_${preferredLang}`)!;
-  }
-  if (id && verificationCache.has(id)) {
-    return verificationCache.get(id)!;
-  }
-
-  // Check if it's an approved external portal URL
-  const approvedPortalInfo = getApprovedPortalInfo(trimmed, preferredLang);
-  if (approvedPortalInfo) {
+  // Check cache first
+  const cacheKey = id && !trimmed.startsWith("http") ? `islamqa_id_${id}_${preferredLang}` : trimmed;
+  const cached = getCached(cacheKey);
+  if (cached) {
     return {
-      valid: true,
-      canonicalUrl: trimmed,
-      title: approvedPortalInfo.name,
-      questionNo: undefined,
+      valid: cached.valid,
+      canonicalUrl: cached.canonicalUrl,
+      title: cached.title,
+      questionNo: cached.questionNo,
     };
   }
 
-  // If no ID found and doesn't look like an answer link
-  if (!id) {
-    if (trimmed.includes("islamqa.info")) {
-      return { valid: true, canonicalUrl: "https://islamqa.info", title: "IslamQA Portal", questionNo: undefined };
-    }
-    return { valid: false };
-  }
+  // 3. Handle IslamQA.info fatwa ID verification with locale fallback (never return a 404 /bn/ link!)
+  if (id) {
+    const locales =
+      preferredLang === "bn"
+        ? ["bn", "en", "ar"]
+        : preferredLang === "ar"
+        ? ["ar", "en"]
+        : preferredLang === "ur"
+        ? ["ur", "en", "ar"]
+        : ["en", "ar"];
 
-  // Construct test endpoints ordered by language preference
-  const testUrls: string[] = [];
-  if (preferredLang === "bn") {
-    testUrls.push(`https://islamqa.info/bn/answers/${id}`, `https://islamqa.info/en/answers/${id}`);
-  } else if (preferredLang === "ar") {
-    testUrls.push(`https://islamqa.info/ar/answers/${id}`, `https://islamqa.info/en/answers/${id}`);
-  } else if (preferredLang === "ur") {
-    testUrls.push(`https://islamqa.info/ur/answers/${id}`, `https://islamqa.info/en/answers/${id}`);
-  } else {
-    testUrls.push(`https://islamqa.info/en/answers/${id}`, `https://islamqa.info/bn/answers/${id}`);
-  }
+    for (const loc of locales) {
+      const testUrl = `https://islamqa.info/${loc}/answers/${id}`;
+      const locCached = getCached(testUrl);
+      if (locCached) {
+        if (locCached.valid) {
+          return {
+            valid: true,
+            canonicalUrl: locCached.canonicalUrl,
+            title: locCached.title,
+            questionNo: id,
+          };
+        }
+        continue;
+      }
 
-  for (const testUrl of testUrls) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-
-      const res = await fetch(testUrl, {
-        method: "GET",
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "Accept": "text/html,application/xhtml+xml",
-        },
-        signal: controller.signal,
-        redirect: "follow",
+      const inspected = await fetchAndInspectUrl(testUrl, {
+        fromGrounding: options.fromGrounding,
+        timeoutMs: 4500,
       });
 
-      clearTimeout(timeout);
-
-      if (res.status === 200) {
-        const canonicalUrl = res.url || testUrl;
-        let title = `IslamQA Fatwa #${id}`;
-
-        try {
-          const html = await res.text();
-          const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-          if (titleMatch && titleMatch[1]) {
-            title = titleMatch[1]
-              .replace(/ - Islam-QA.*$/i, "")
-              .replace(/ - Islam Question & Answer.*$/i, "")
-              .replace(/&amp;/g, "&")
-              .replace(/&#39;/g, "'")
-              .replace(/&quot;/g, '"')
-              .trim();
-          }
-        } catch {
-          // Keep default title if html read fails
-        }
-
-        const successResult = {
+      // Ensure it actually stayed on /answers/<id> and didn't redirect to an error/home page
+      if (inspected.ok && inspected.finalUrl.includes(`/answers/${id}`)) {
+        const known = KNOWN_VERIFIED[id];
+        const title =
+          inspected.title ||
+          (known ? (preferredLang === "bn" ? known.titleBn : known.title) : `IslamQA Fatwa #${id}`);
+        const entry: CacheEntry = {
           valid: true,
-          canonicalUrl,
+          canonicalUrl: inspected.finalUrl,
+          title,
+          questionNo: id,
+          checkedAt: Date.now(),
+        };
+        verificationCache.set(testUrl, entry);
+        verificationCache.set(cacheKey, entry);
+        verificationCache.set(inspected.finalUrl, entry);
+        return {
+          valid: true,
+          canonicalUrl: inspected.finalUrl,
           title,
           questionNo: id,
         };
-
-        // Cache result
-        verificationCache.set(trimmed, successResult);
-        verificationCache.set(`${id}_${preferredLang}`, successResult);
-        verificationCache.set(canonicalUrl, successResult);
-
-        return successResult;
+      } else {
+        verificationCache.set(testUrl, { valid: false, questionNo: id, checkedAt: Date.now() });
       }
-    } catch {
-      // Continue to next locale URL
     }
+
+    verificationCache.set(cacheKey, { valid: false, questionNo: id, checkedAt: Date.now() });
+    return { valid: false, questionNo: id };
   }
 
-  // URL returned 404 or failed on all locales -> Invalid
-  const failResult = { valid: false, questionNo: id };
-  verificationCache.set(trimmed, failResult);
-  verificationCache.set(`${id}_${preferredLang}`, failResult);
-  return failResult;
+  // 4. Non-ID full URL: MUST be http(s) and on an approved domain
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return { valid: false };
+  }
+
+  if (!isDomainApproved(trimmed)) {
+    return { valid: false };
+  }
+
+  if (options.selectedSources && !isUrlAllowedForSelection(trimmed, options.selectedSources)) {
+    return { valid: false };
+  }
+
+  // Reject bare homepages / category listings for article citations
+  if (isGenericOrHomepageUrl(trimmed)) {
+    return { valid: false };
+  }
+
+  // 5. LIVE HTTP VERIFICATION for EVERY external/LLM URL (zero blind trust!)
+  const inspected = await fetchAndInspectUrl(trimmed, {
+    fromGrounding: options.fromGrounding,
+    timeoutMs: 5000,
+  });
+
+  if (!inspected.ok || !isDomainApproved(inspected.finalUrl) || isGenericOrHomepageUrl(inspected.finalUrl)) {
+    verificationCache.set(trimmed, { valid: false, checkedAt: Date.now() });
+    return { valid: false };
+  }
+
+  const finalUrl = cleanRawUrl(inspected.finalUrl);
+  const qNo = extractQuestionNoFromUrl(finalUrl);
+  const portalInfo = getApprovedPortalInfo(finalUrl, preferredLang);
+  const title = inspected.title || portalInfo?.name || getHostname(finalUrl);
+
+  const successEntry: CacheEntry = {
+    valid: true,
+    canonicalUrl: finalUrl,
+    title,
+    questionNo: qNo,
+    checkedAt: Date.now(),
+  };
+  verificationCache.set(trimmed, successEntry);
+  verificationCache.set(finalUrl, successEntry);
+
+  return {
+    valid: true,
+    canonicalUrl: finalUrl,
+    title,
+    questionNo: qNo,
+  };
+}
+
+function matchesKeywordStrict(lowerText: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase().trim();
+  if (!kw) return false;
+  if (/^[a-z0-9\s\-']+$/i.test(kw)) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i").test(lowerText);
+  }
+  return lowerText.includes(kw);
 }
 
 /**
- * Smart Topical Matcher:
- * If the model response or grounding doesn't explicitly link fatwas, this matches
- * keywords from the question and answer against our verified live archive so EVERY answer
- * is guaranteed to have authentic, live IslamQA fatwa references and cards!
+ * Smart Topical Matcher for IslamQA.info:
+ * Matches ONLY against the user's question with strict word boundaries.
+ * Returns [] if no cached fatwa genuinely matches (NEVER attaches unrelated fasting fatwas!).
  */
 export function findTopicalIslamQAFatwas(
-  combinedText: string,
+  userQuestion: string,
   preferredLang: "bn" | "en" | "ar" | "ur" = "bn"
 ): VerifiedSource[] {
-  const lower = combinedText.toLowerCase();
+  const lower = (userQuestion || "").toLowerCase().trim();
+  if (!lower) return [];
 
   const TOPIC_RULES: { keywords: string[]; fatwaIds: string[] }[] = [
-    // 1. Toothbrush / Miswak / Paste
     {
-      keywords: ["টুথপেস্ট", "ব্রাশ", "মেসওয়াক", "মিসওয়াক", "toothpaste", "brush", "miswak", "siwak"],
-      fatwaIds: ["1312", "108014", "37745"],
+      keywords: ["টুথপেস্ট", "দাঁত ব্রাশ", "মেসওয়াক", "মিসওয়াক", "মেসওয়াক", "toothpaste", "brushing teeth", "miswak", "siwak"],
+      fatwaIds: ["1312", "108014"],
     },
-    // 2. Inhaler / Asthma
     {
       keywords: ["ইনহেলার", "হাঁপানি", "শ্বাসকষ্ট", "inhaler", "asthma", "puffer"],
-      fatwaIds: ["37650", "2299", "38023"],
+      fatwaIds: ["37650", "2299"],
     },
-    // 3. Eye / Ear Drops
     {
-      keywords: ["চোখের ড্রপ", "কানের ড্রপ", "ড্রপ", "eye drop", "ear drop"],
-      fatwaIds: ["82857", "2299", "38023"],
+      keywords: ["চোখের ড্রপ", "কানের ড্রপ", "eye drop", "eye drops", "ear drop", "ear drops"],
+      fatwaIds: ["82857"],
     },
-    // 4. Injections / Medicine while Fasting
     {
-      keywords: ["ইনজেকশন", "স্যালাইন", "ইনজেকশান", "ওষুধ", "ডায়াবেটিস", "ইনসুলিন", "injection", "saline", "medication", "medicine", "iv drip"],
-      fatwaIds: ["37761", "2299", "38023"],
+      keywords: ["ইনজেকশন", "স্যালাইন", "ইনজেকশান", "ইনসুলিন", "injection", "saline", "iv drip", "insulin"],
+      fatwaIds: ["37761", "2299"],
     },
-    // 5. General Fasting
     {
-      keywords: ["রোজা", "সিয়াম", "সেহরি", "ইফতার", "রোজা ভাঙা", "fasting", "fast", "ramadan", "ramzan"],
-      fatwaIds: ["38023", "37761", "12488"],
+      keywords: ["রোজা ভঙ্গ", "রোজা ভাঙা", "রোজা ভাঙে", "what breaks fast", "breaks the fast", "invalidate fast"],
+      fatwaIds: ["38023"],
     },
-    // 6. Stocks, Shares, Trading, Investment, Crypto
     {
-      keywords: ["শেয়ার", "স্টক", "ট্রেডিং", "ইনভেস্ট", "মার্কেট", "ক্রিপ্টো", "বিটকয়েন", "শেয়ার", "share", "stock", "trading", "invest", "finance", "crypto"],
-      fatwaIds: ["112445", "98124", "22339"],
+      keywords: ["শেয়ার বাজার", "শেয়ার বাজার", "স্টক মার্কেট", "share market", "stock market", "buying shares"],
+      fatwaIds: ["112445"],
     },
-    // 7. Interest / Riba / Bank Loans
     {
-      keywords: ["সুদ", "রিবা", "ইন্টারেস্ট", "লোন", "ব্যাংক", "riba", "interest", "loan"],
-      fatwaIds: ["22339", "98124", "112445"],
+      keywords: ["সুদ", "রিবা", "riba", "usury", "bank interest"],
+      fatwaIds: ["22339", "98124"],
     },
-    // 8. Missed Prayers / Oversleeping
     {
-      keywords: ["কাজা", "ঘুম", "ভুলে", "ছুটে", "ফজর", "missed", "oversleep", "forget", "qada"],
-      fatwaIds: ["20882", "111252", "9940"],
+      keywords: ["নামাজ কাজা", "কাজা নামাজ", "ফজর কাজা", "missed prayer", "missed prayers", "oversleep", "overslept"],
+      fatwaIds: ["20882", "111252"],
     },
-    // 9. Prayer in Travel / Airplane / Train
     {
-      keywords: ["বিমান", "ট্রেন", "গাড়ি", "সফর", "মুসাফির", "কসর", "airplane", "travel", "vehicle", "passenger"],
-      fatwaIds: ["21869", "49885", "20882"],
+      keywords: ["বিমানে নামাজ", "বিমানে সালাত", "ট্রেনে নামাজ", "pray on an airplane", "pray on plane", "praying in vehicle"],
+      fatwaIds: ["21869", "49885"],
     },
-    // 10. General Prayer / Salah
     {
-      keywords: ["নামাজ", "সালাত", "ওয়াক্ত", "নামায", "prayer", "salah", "salat"],
-      fatwaIds: ["20882", "9940", "21869"],
+      keywords: ["অজু সন্দেহ", "অজুর সন্দেহ", "ওয়াসওয়াসা", "ওয়াসওয়াসা", "waswas", "doubt wudu", "doubt wudhu"],
+      fatwaIds: ["62839"],
     },
-    // 11. Wudu doubts, waswas, gas, sleep
     {
-      keywords: ["অজু", "ওযু", "সন্দেহ", "ওয়াসওয়াসা", "বাতাস", "বায়ু", "গ্যাস", "wudu", "doubt", "waswas", "gas"],
-      fatwaIds: ["62839", "36889", "20882"],
+      keywords: ["ঘুমালে অজু", "ঘুমে অজু", "sleep break wudu", "sleeping break wudu"],
+      fatwaIds: ["36889"],
     },
-    // 12. Drawing, Digital art, Animation, Images
     {
-      keywords: ["ছবি", "ড্রয়িং", "ড্রইং", "অ্যানিমেশন", "কার্টুন", "মুখমণ্ডল", "drawing", "image", "tasweer", "animation", "art"],
+      keywords: ["প্রাণীর ছবি", "ডিজিটাল ড্রয়িং", "মুখমণ্ডল আঁকা", "drawing faces", "drawing animate", "tasweer"],
       fatwaIds: ["72915"],
     },
-    // 13. Marriage, Nikah, Family
     {
-      keywords: ["বিয়ে", "বিবাহ", "নিকাহ", "মোহর", "দেনমোহর", "marriage", "nikah", "mahr"],
+      keywords: ["বিবাহের শর্ত", "বিয়ের শর্ত", "নিকাহের শর্ত", "conditions of marriage", "valid nikah"],
       fatwaIds: ["2127"],
     },
-    // 14. Sadaqah Jariyah, Deceased
     {
-      keywords: ["সদকা", "সাদাকাহ", "মৃত", "মায়্যিত", "সাওয়াব", "sadaqah", "deceased"],
+      keywords: ["সদকায়ে জারিয়া", "সদকায়ে জারিয়া", "sadaqah jariyah"],
       fatwaIds: ["42384"],
     },
-    // 15. Hijab, Niqab, Purdah
     {
-      keywords: ["হিজাব", "পর্দা", "নেকাব", "নিকাব", "hijab", "niqab"],
+      keywords: ["হিজাব", "নিকাব", "hijab", "niqab"],
       fatwaIds: ["10034"],
     },
-    // 16. Tattoos
     {
-      keywords: ["ট্যাটু", "উল্কি", "tattoo"],
+      keywords: ["ট্যাটু", "উল্কি", "tattoo", "tattoos"],
       fatwaIds: ["27143"],
     },
-    // 17. Music & Instruments
     {
-      keywords: ["গান", "বাজনা", "মিউজিক", "বাদ্যযন্ত্র", "music", "musical"],
+      keywords: ["গান-বাজনা", "বাদ্যযন্ত্র", "musical instruments", "ruling on music"],
       fatwaIds: ["8827"],
     },
-    // 18. Zakat
     {
-      keywords: ["যাকাত", "জাকাত", "নিসাব", "zakat"],
+      keywords: ["যাকাত হিসাব", "যাকাতের নিসাব", "zakat calculation", "nisab zakat"],
       fatwaIds: ["1859"],
     },
   ];
 
   for (const rule of TOPIC_RULES) {
-    if (rule.keywords.some((k) => lower.includes(k))) {
+    if (rule.keywords.some((k) => matchesKeywordStrict(lower, k))) {
       const results: VerifiedSource[] = [];
       for (const id of rule.fatwaIds) {
         const item = KNOWN_VERIFIED[id];
         if (item) {
-          const url =
-            preferredLang === "ar"
-              ? `https://islamqa.info/ar/answers/${id}`
-              : preferredLang === "ur"
-              ? `https://islamqa.info/ur/answers/${id}`
-              : preferredLang === "bn"
-              ? `https://islamqa.info/bn/answers/${id}`
-              : `https://islamqa.info/en/answers/${id}`;
-
           results.push({
             title: preferredLang === "bn" ? item.titleBn : item.title,
-            url,
+            url: item.url, // Verified canonical URL (will be locale-checked by verifyIslamQAUrl)
             questionNo: id,
             verified: true,
           });
@@ -576,41 +963,70 @@ export function findTopicalIslamQAFatwas(
     }
   }
 
-  // Default fallback if generic query
-  const fallbackUrl =
-    preferredLang === "ar"
-      ? "https://islamqa.info/ar/answers/38023"
-      : preferredLang === "ur"
-      ? "https://islamqa.info/ur/answers/38023"
-      : preferredLang === "bn"
-      ? "https://islamqa.info/bn/answers/38023"
-      : "https://islamqa.info/en/answers/38023";
-
-  return [
-    {
-      title: preferredLang === "bn" ? KNOWN_VERIFIED["38023"].titleBn : KNOWN_VERIFIED["38023"].title,
-      url: fallbackUrl,
-      questionNo: "38023",
-      verified: true,
-    },
-  ];
+  // Never attach an unrelated fallback fatwa!
+  return [];
 }
 
 /**
- * Scans markdown text and sources array:
- * 1. Automatically detects unlinked quoted fatwa numbers (e.g. ফতোয়া নং ৩৭৭৬১, Fatwa #37761)
- *    and converts them to clickable Markdown hyperlinks to islamqa.info.
- * 2. Replaces broken links with plain text or verified links so NO 404 LINK is ever clickable.
- * 3. Formats/ensures a dedicated clickable References section displaying BOTH:
- *    - Fatwa Number (e.g. ফতোয়া নং ৩৭৭৬১)
- *    - Full live clickable hyperlink URL (e.g. https://islamqa.info/bn/answers/37761)
- * 4. Ensures all items in verifiedSources return HTTP 200.
+ * Checks whether an ungrounded / LLM-cited source is obviously off-topic relative to the user's question.
+ * Grounded sources from Google Search for the user's exact query are trusted on topic once HTTP-verified.
+ */
+const TOPIC_BUCKETS: { id: string; terms: string[] }[] = [
+  { id: "fasting", terms: ["fast", "fasting", "ramadan", "suhoor", "iftar", "toothpaste", "miswak", "inhaler", "রোজা", "সিয়াম", "সিয়াম", "রমজান", "ইফতার", "সেহরি", "টুথপেস্ট", "ইনহেলার"] },
+  { id: "divorce", terms: ["divorce", "talaq", "khula", "iddah", "remarry", "halala", "তালাক", "খুলা", "ইদ্দত", "হালালা"] },
+  { id: "marriage", terms: ["marriage", "nikah", "mahr", "wedding", "spouse", "wife", "husband", "বিয়ে", "বিয়ে", "বিবাহ", "নিকাহ", "মোহর", "স্বামী", "স্ত্রী"] },
+  { id: "prayer", terms: ["prayer", "salah", "salat", "namaz", "qada", "witr", "qasr", "fajr", "jummah", "নামাজ", "নামায", "সালাত", "বিতর", "কসর", "ফজর", "জুমআ", "কাজা"] },
+  { id: "wudu", terms: ["wudu", "wudhu", "ablution", "ghusl", "tayammum", "najis", "impurity", "socks", "masah", "nail polish", "অজু", "ওযু", "গোসল", "তায়াম্মুম", "নাপাক", "মাসেহ"] },
+  { id: "zakat", terms: ["zakat", "nisab", "charity", "sadaqah", "fidya", "যাকাত", "জাকাত", "নিসাব", "সদকা", "ফিদিয়া"] },
+  { id: "finance", terms: ["riba", "interest", "bank", "loan", "stock", "share", "crypto", "bitcoin", "trading", "halal job", "সুদ", "রিবা", "ব্যাংক", "ঋণ", "লোন", "শেয়ার", "ক্রিপ্টো"] },
+  { id: "food", terms: ["halal meat", "slaughter", "prawn", "shrimp", "crab", "lobster", "seafood", "alcohol", "mirin", "pork", "চিংড়ি", "কাঁকড়া", "জবেহ", "হালাল খাবার", "অ্যালকোহল"] },
+  { id: "inheritance", terms: ["inheritance", "mirath", "estate", "will", "wasiyyah", "মীরাস", "উত্তরাধিকার", "সম্পত্তি বণ্টন", "অসিয়ত"] },
+  { id: "hajj", terms: ["hajj", "umrah", "ihram", "tawaf", "হজ", "হজ্জ", "উমরাহ", "ইহরাম", "তাওয়াফ"] },
+];
+
+function detectTopicBuckets(text: string): Set<string> {
+  const lower = (text || "").toLowerCase();
+  const buckets = new Set<string>();
+  for (const b of TOPIC_BUCKETS) {
+    if (b.terms.some((t) => matchesKeywordStrict(lower, t))) {
+      buckets.add(b.id);
+    }
+  }
+  return buckets;
+}
+
+function isObviouslyOffTopic(userQuestion: string, sourceTitle: string, sourceUrl: string): boolean {
+  const qBuckets = detectTopicBuckets(userQuestion);
+  if (qBuckets.size === 0) return false; // Can't determine question bucket — don't falsely reject
+
+  const sBuckets = detectTopicBuckets(`${sourceTitle} ${sourceUrl.replace(/[-_/]/g, " ")}`);
+  if (sBuckets.size === 0) return false; // Generic title — don't falsely reject
+
+  // Check if there is ANY shared topic bucket (also allow marriage <-> divorce overlap)
+  for (const qb of qBuckets) {
+    if (sBuckets.has(qb)) return false;
+    if (qb === "divorce" && sBuckets.has("marriage")) return false;
+    if (qb === "marriage" && sBuckets.has("divorce")) return false;
+    if (qb === "prayer" && sBuckets.has("wudu")) return false;
+    if (qb === "wudu" && sBuckets.has("prayer")) return false;
+  }
+
+  // Question is clearly in bucket X (e.g., divorce) while source is strictly in unrelated bucket Y (e.g., fasting)!
+  return true;
+}
+
+/**
+ * Scans markdown text and candidate sources:
+ * 1. Live-verifies EVERY URL via HTTP GET (no broken 404 or dead-redirect links survive!).
+ * 2. Strips any broken, unapproved, or off-topic hyperlinks from the markdown body.
+ * 3. Never fabricates or injects unrelated fallback links or generic portal dumps.
+ * 4. Formats a clean verified clickable References section using ONLY live-verified, topically relevant sources.
  */
 export async function sanitizeAndVerifyAllLinks(
   markdownText: string,
-  rawSources: { title: string; url: string; questionNo?: string }[],
-  fallbackSources: { title: string; url: string; questionNo?: string }[] = [],
-  preferredLanguage: string = "auto",
+  rawSources: RawCandidateSource[],
+  fallbackSources: RawCandidateSource[] = [],
+  preferredLanguage: string = "bn",
   userQuestion: string = "",
   selectedSources: string[] = ["all"]
 ): Promise<{
@@ -630,227 +1046,239 @@ export async function sanitizeAndVerifyAllLinks(
       ? "en"
       : "bn";
 
-  const isHanafiSelected = selectedSources.includes("hanafi");
+  const isHanafiSelected = selectedSources.includes("hanafi") && !selectedSources.includes("all");
 
-  // If Hanafi is selected, resolve exact topical Hanafi fatwas from IslamQA.org right away
-  let exactHanafiMatches: { title: string; url: string; questionNo?: string; verified: boolean }[] = [];
-  if (isHanafiSelected) {
-    exactHanafiMatches = findTopicalHanafiFatwas(userQuestion + " " + cleanText, langKey);
-    for (const h of exactHanafiMatches) {
-      verifiedMap.set(h.url, h);
+  // Helper to add a verified source cleanly with topical relevance guard
+  const addVerifiedSource = (src: VerifiedSource) => {
+    if (!src.url || isGenericOrHomepageUrl(src.url)) return;
+    if (!isUrlAllowedForSelection(src.url, selectedSources)) return;
+
+    // Guard against off-topic sources (even if HTTP 200!)
+    if (userQuestion && isObviouslyOffTopic(userQuestion, src.title, src.url)) {
+      return;
     }
 
-    // Replace any generic category link with the exact article URL
-    if (exactHanafiMatches.length > 0) {
-      const primaryUrl = exactHanafiMatches[0].url;
-      const primaryTitle = exactHanafiMatches[0].title;
-      cleanText = cleanText.replace(/https?:\/\/islamqa\.org\/category\/hanafi\/?/gi, primaryUrl);
-      cleanText = cleanText.replace(/\[([^\]]+)\]\(https?:\/\/islamqa\.org\/category\/hanafi\/?\)/gi, `[${primaryTitle}](${primaryUrl})`);
+    const existing = verifiedMap.get(src.url);
+    if (!existing || (src.priority ?? 0) > (existing.priority ?? 0) || (src.fromGrounding && !existing.fromGrounding)) {
+      verifiedMap.set(src.url, src);
+    }
+  };
+
+  // STEP 1: Verify candidate sources (grounding sources first, then other candidates) in parallel
+  const uniqueCandidates = new Map<string, RawCandidateSource>();
+  for (const src of rawSources) {
+    if (!src?.url) continue;
+    const cleaned = cleanRawUrl(src.url);
+    if (!cleaned) continue;
+    const prev = uniqueCandidates.get(cleaned);
+    if (!prev || (src.fromGrounding && !prev.fromGrounding)) {
+      uniqueCandidates.set(cleaned, { ...src, url: cleaned });
     }
   }
 
-  // STEP 1: Process candidate raw sources from LLM, portals, or grounding
-  for (const src of rawSources) {
-    if (src && src.url) {
-      // If Hanafi selected and source is generic category, replace with exact article
-      let targetUrl = src.url;
-      if (isHanafiSelected && targetUrl.includes("/category/hanafi") && exactHanafiMatches.length > 0) {
-        targetUrl = exactHanafiMatches[0].url;
+  await Promise.allSettled(
+    Array.from(uniqueCandidates.values()).map(async (src) => {
+      // If already resolved & verified by resolveGroundingChunks, trust directly after topical check
+      if (src.fromGrounding && getCached(src.url)?.valid) {
+        const cached = getCached(src.url)!;
+        addVerifiedSource({
+          title: cached.title || src.title || getHostname(src.url),
+          url: cached.canonicalUrl || src.url,
+          questionNo: cached.questionNo || src.questionNo,
+          verified: true,
+          fromGrounding: true,
+          priority:
+            isHanafiSelected && src.url.toLowerCase().includes("islamqa.org/hanafi/")
+              ? 100
+              : 80,
+        });
+        return;
       }
 
-      const check = await verifyIslamQAUrl(targetUrl, langKey);
+      const check = await verifyIslamQAUrl(src.url, langKey, {
+        fromGrounding: src.fromGrounding,
+        selectedSources,
+      });
       if (check.valid && check.canonicalUrl) {
-        verifiedMap.set(check.canonicalUrl, {
-          title: check.title || src.title || (check.questionNo ? `Fatwa #${check.questionNo}` : targetUrl),
+        addVerifiedSource({
+          title: check.title || src.title || (check.questionNo ? `Fatwa #${check.questionNo}` : getHostname(check.canonicalUrl)),
           url: check.canonicalUrl,
           questionNo: check.questionNo || src.questionNo,
           verified: true,
+          fromGrounding: src.fromGrounding,
+          priority:
+            isHanafiSelected && check.canonicalUrl.toLowerCase().includes("islamqa.org/hanafi/")
+              ? 95
+              : src.fromGrounding
+              ? 80
+              : 50,
         });
       }
+    })
+  );
+
+  // STEP 2: Strip any LLM-generated "References / Sources" tail section BEFORE scanning body links
+  // so dead/hallucinated URLs in the LLM's own footer don't leak into the body or waste checks.
+  const refHeaderRegex = /\n*(?:---\s*\n+)?(?:###?\s*(?:📚\s*)?(?:তথ্যসূত্র|রেফারেন্স|ফতোয়া লিংক|ফতোয়া লিংক|হানাফী ফতোয়া রেফারেন্স|সরাসরি ফতোয়া রেফারেন্স|References|Sources|Verified Sources|IslamQA References|مراجع|مستند حوالہ جات)[^\n]*)[\s\S]*$/i;
+  const refMatch = cleanText.match(refHeaderRegex);
+  if (refMatch && refMatch.index !== undefined) {
+    // Before stripping the footer, harvest any real live links that were in it (verify them!)
+    const footerText = cleanText.slice(refMatch.index);
+    const footerLinkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+    const footerLinks: { text: string; url: string }[] = [];
+    let fm: RegExpExecArray | null;
+    while ((fm = footerLinkRegex.exec(footerText)) !== null) {
+      footerLinks.push({ text: fm[1], url: cleanRawUrl(fm[2]) });
     }
+    await Promise.allSettled(
+      footerLinks.map(async (fl) => {
+        const check = await verifyIslamQAUrl(fl.url, langKey, { selectedSources });
+        if (check.valid && check.canonicalUrl) {
+          addVerifiedSource({
+            title: check.title || fl.text,
+            url: check.canonicalUrl,
+            questionNo: check.questionNo,
+            verified: true,
+            priority: isHanafiSelected && check.canonicalUrl.toLowerCase().includes("islamqa.org/hanafi/") ? 90 : 45,
+          });
+        }
+      })
+    );
+    cleanText = cleanText.slice(0, refMatch.index).trimEnd();
   }
 
-  // STEP 2: Protect existing markdown links [Text](URL) and inline code
-  const protectedItems: { placeholder: string; original: string }[] = [];
+  // STEP 3: Scan ALL markdown links [Text](URL) in the body text and verify EVERY SINGLE ONE live!
+  const markdownLinkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  const bodyLinks: { full: string; text: string; url: string }[] = [];
+  let lm: RegExpExecArray | null;
+  while ((lm = markdownLinkRegex.exec(cleanText)) !== null) {
+    bodyLinks.push({ full: lm[0], text: lm[1], url: cleanRawUrl(lm[2]) });
+  }
 
+  await Promise.allSettled(
+    bodyLinks.map(async (item) => {
+      // Never allow raw vertexaisearch redirect URLs in markdown text
+      if (item.url.includes("vertexaisearch.cloud.google.com")) {
+        cleanText = cleanText.split(item.full).join(`**${item.text}**`);
+        return;
+      }
+
+      // If it's a generic homepage link mentioned inline (e.g., [IslamQA.info](https://islamqa.info)),
+      // allow the inline portal mention if the domain is approved, but do NOT add homepages to verifiedSources.
+      if (isGenericOrHomepageUrl(item.url) && isUrlAllowedForSelection(item.url, selectedSources)) {
+        return;
+      }
+
+      const check = await verifyIslamQAUrl(item.url, langKey, { selectedSources });
+      if (
+        check.valid &&
+        check.canonicalUrl &&
+        !(userQuestion && isObviouslyOffTopic(userQuestion, check.title || item.text, check.canonicalUrl))
+      ) {
+        cleanText = cleanText.split(item.full).join(`[${item.text}](${check.canonicalUrl})`);
+        addVerifiedSource({
+          title: check.title || item.text,
+          url: check.canonicalUrl,
+          questionNo: check.questionNo,
+          verified: true,
+          priority: isHanafiSelected && check.canonicalUrl.toLowerCase().includes("islamqa.org/hanafi/") ? 90 : 50,
+        });
+      } else {
+        // Broken, 404, unapproved, or off-topic link -> strip hyperlink to safe bold text!
+        cleanText = cleanText.split(item.full).join(`**${item.text}**`);
+      }
+    })
+  );
+
+  // STEP 4: Protect valid markdown links & inline code, then check any unlinked IslamQA.info fatwa numbers
+  // ONLY for explicit "IslamQA Fatwa #12345" / "ফতোয়া নং ১২৩৪৫" (NO chainedFatwaRegex that grabs Hadith numbers!)
+  const protectedItems: { placeholder: string; original: string }[] = [];
   cleanText = cleanText.replace(/`([^`]+)`/g, (match) => {
     const placeholder = `__CODE_BLOCK_${protectedItems.length}__`;
     protectedItems.push({ placeholder, original: match });
     return placeholder;
   });
-
   cleanText = cleanText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match) => {
     const placeholder = `__EXISTING_LINK_${protectedItems.length}__`;
     protectedItems.push({ placeholder, original: match });
     return placeholder;
   });
 
-  // STEP 3: Automatically detect and hyperlink quoted fatwa numbers in the body text (for IslamQA.info)!
-  if (!isHanafiSelected) {
-    const primaryFatwaRegex = /((?:IslamQA\s*)?(?:ফতোয়া|ফতোয়া|fatwa)s?(?:\s*(?:নং|নম্বর|no\.?|number|#))?\s*\**)([০-৯0-9]{2,7})(\**)/gi;
-    const foundFatwaMatches: { match: string; prefix: string; digits: string; suffix: string }[] = [];
-    let m: RegExpExecArray | null;
-    while ((m = primaryFatwaRegex.exec(cleanText)) !== null) {
-      foundFatwaMatches.push({ match: m[0], prefix: m[1], digits: m[2], suffix: m[3] });
-    }
-
-    for (const item of foundFatwaMatches) {
-      const id = convertBengaliDigitsToEnglish(item.digits);
-      const check = await verifyIslamQAUrl(id, langKey);
-      if (check.valid && check.canonicalUrl) {
-        const linkLabel = `${item.prefix}${item.digits}${item.suffix}`.trim();
-        const hyperlinked = `[${linkLabel}](${check.canonicalUrl})`;
-        cleanText = cleanText.replace(item.match, hyperlinked);
-
-        if (!verifiedMap.has(check.canonicalUrl)) {
-          verifiedMap.set(check.canonicalUrl, {
-            title: check.title || (isBengali ? `ইসলামকিউএ ফতোয়া নং ${item.digits}` : `IslamQA Fatwa #${id}`),
-            url: check.canonicalUrl,
-            questionNo: id,
-            verified: true,
-          });
-        }
-      }
-    }
-
-    // Handle chained numbers like "এবং **২২৯৯**" or "and #2299"
-    const chainedFatwaRegex = /((?:এবং|ও|and|&|,)\s*(?:ফতোয়া|ফতোয়া|fatwa)?\s*(?:নং|no\.?|#)?\s*\**)([০-৯0-9]{2,7})(\**)/gi;
-    const chainedMatches: { match: string; prefix: string; digits: string; suffix: string }[] = [];
-    while ((m = chainedFatwaRegex.exec(cleanText)) !== null) {
-      chainedMatches.push({ match: m[0], prefix: m[1], digits: m[2], suffix: m[3] });
-    }
-
-    for (const item of chainedMatches) {
-      const id = convertBengaliDigitsToEnglish(item.digits);
-      const check = await verifyIslamQAUrl(id, langKey);
-      if (check.valid && check.canonicalUrl) {
-        const hasHash = item.prefix.includes("#");
-        const cleanPrefix = item.prefix.replace(/[\*#]+$/, "");
-        const isBold = item.prefix.includes("**") || item.suffix.includes("**");
-        const labelText = hasHash ? `#${item.digits}` : item.digits;
-        const label = isBold ? `**${labelText}**` : labelText;
-        const hyperlinked = `${cleanPrefix}[${label}](${check.canonicalUrl})`;
-        cleanText = cleanText.replace(item.match, hyperlinked);
-
-        if (!verifiedMap.has(check.canonicalUrl)) {
-          verifiedMap.set(check.canonicalUrl, {
-            title: check.title || (isBengali ? `ইসলামকিউএ ফতোয়া নং ${item.digits}` : `IslamQA Fatwa #${id}`),
-            url: check.canonicalUrl,
-            questionNo: id,
-            verified: true,
-          });
-        }
-      }
-    }
+  // Also strip or verify any bare URLs left in plain text
+  const bareUrlRegex = /https?:\/\/[^\s)<>"']+/gi;
+  const bareUrls: string[] = [];
+  let bu: RegExpExecArray | null;
+  while ((bu = bareUrlRegex.exec(cleanText)) !== null) {
+    bareUrls.push(cleanRawUrl(bu[0]));
   }
-
-  // STEP 4: Restore protected items and verify any markdown links
-  for (const item of protectedItems) {
-    cleanText = cleanText.replace(item.placeholder, item.original);
-  }
-
-  // STEP 5: Scan markdown for any links: [Text](URL) and verify them
-  const markdownLinkRegex = /\[([^\]]+)\]\((https?:\/\/[^\s\)]+)\)/g;
-  const linkMatches: { full: string; text: string; url: string }[] = [];
-  let m2: RegExpExecArray | null;
-  while ((m2 = markdownLinkRegex.exec(cleanText)) !== null) {
-    linkMatches.push({ full: m2[0], text: m2[1], url: m2[2] });
-  }
-
-  for (const item of linkMatches) {
-    if (item.url.includes("islamqa.info")) {
-      const check = await verifyIslamQAUrl(item.url, langKey);
-      if (check.valid && check.canonicalUrl) {
-        cleanText = cleanText.split(item.full).join(`[${item.text}](${check.canonicalUrl})`);
-        if (!verifiedMap.has(check.canonicalUrl)) {
-          verifiedMap.set(check.canonicalUrl, {
-            title: check.title || item.text,
-            url: check.canonicalUrl,
-            questionNo: check.questionNo,
-            verified: true,
-          });
-        }
-      } else {
-        // Convert broken link to plain bold text
-        cleanText = cleanText.split(item.full).join(`**${item.text}**`);
-      }
-    } else if (item.url.includes("islamqa.org/hanafi/")) {
-      const check = await verifyIslamQAUrl(item.url, langKey);
-      if (check.valid && check.canonicalUrl) {
-        cleanText = cleanText.split(item.full).join(`[${item.text}](${check.canonicalUrl})`);
-        if (!verifiedMap.has(check.canonicalUrl)) {
-          verifiedMap.set(check.canonicalUrl, {
-            title: check.title || item.text,
-            url: check.canonicalUrl,
-            questionNo: check.questionNo,
-            verified: true,
-          });
-        }
-      }
+  for (const rawUrl of bareUrls) {
+    if (isGenericOrHomepageUrl(rawUrl) && isUrlAllowedForSelection(rawUrl, selectedSources)) {
+      continue;
+    }
+    const check = await verifyIslamQAUrl(rawUrl, langKey, { selectedSources });
+    if (
+      check.valid &&
+      check.canonicalUrl &&
+      !(userQuestion && isObviouslyOffTopic(userQuestion, check.title || "", check.canonicalUrl))
+    ) {
+      cleanText = cleanText.split(rawUrl).join(`[${check.title || rawUrl}](${check.canonicalUrl})`);
+      addVerifiedSource({
+        title: check.title || getHostname(check.canonicalUrl),
+        url: check.canonicalUrl,
+        questionNo: check.questionNo,
+        verified: true,
+      });
     } else {
-      // Check if it's an approved madhhab portal link
-      const portalInfo = getApprovedPortalInfo(item.url, langKey);
-      if (portalInfo) {
-        cleanText = cleanText.split(item.full).join(`[${item.text}](${item.url})`);
-        if (!verifiedMap.has(item.url)) {
-          verifiedMap.set(item.url, {
-            title: item.text || portalInfo.name,
-            url: item.url,
-            verified: true,
-          });
-        }
-      }
+      // Remove dead bare URL cleanly
+      cleanText = cleanText.split(rawUrl).join("");
     }
   }
 
-  // STEP 6: Scan for bare URLs in text (islamqa.info or islamqa.org/hanafi)
-  const bareUrlRegex = /https?:\/\/(?:www\.)?islamqa\.info\/(?:[a-z]{2}\/)?answers\/(\d+)(?:\/[a-zA-Z0-9\-_%]+)?/gi;
-  const bareMatches: { full: string; id: string }[] = [];
-  let bm: RegExpExecArray | null;
-  while ((bm = bareUrlRegex.exec(cleanText)) !== null) {
-    bareMatches.push({ full: bm[0], id: bm[1] });
-  }
+  // Only hyperlink explicit IslamQA fatwa numbers when not purely Hanafi
+  if (!isHanafiSelected) {
+    const explicitFatwaRegex = /((?:IslamQA(?:\.info)?\s*)?(?:ফতোয়া|ফতোয়া|fatwa)\s*(?:নং|নম্বর|no\.?|number|#)\s*\**)([০-৯0-9]{3,7})(\**)/gi;
+    const foundFatwas: { match: string; prefix: string; digits: string; suffix: string }[] = [];
+    let fm2: RegExpExecArray | null;
+    while ((fm2 = explicitFatwaRegex.exec(cleanText)) !== null) {
+      foundFatwas.push({ match: fm2[0], prefix: fm2[1], digits: fm2[2], suffix: fm2[3] });
+    }
 
-  for (const b of bareMatches) {
-    const check = await verifyIslamQAUrl(b.full, langKey);
-    if (!check.valid) {
-      cleanText = cleanText.split(b.full).join(`(IslamQA Fatwa #${b.id})`);
-    } else if (check.canonicalUrl && check.canonicalUrl !== b.full) {
-      cleanText = cleanText.split(b.full).join(check.canonicalUrl);
-      if (!verifiedMap.has(check.canonicalUrl)) {
-        verifiedMap.set(check.canonicalUrl, {
-          title: check.title || `IslamQA Fatwa #${check.questionNo}`,
+    for (const item of foundFatwas) {
+      const id = convertBengaliDigitsToEnglish(item.digits);
+      const check = await verifyIslamQAUrl(id, langKey, { selectedSources });
+      if (
+        check.valid &&
+        check.canonicalUrl &&
+        !(userQuestion && isObviouslyOffTopic(userQuestion, check.title || "", check.canonicalUrl))
+      ) {
+        const linkLabel = `${item.prefix}${item.digits}${item.suffix}`.trim();
+        cleanText = cleanText.replace(item.match, `[${linkLabel}](${check.canonicalUrl})`);
+        addVerifiedSource({
+          title: check.title || (isBengali ? `ইসলামকিউএ ফতোয়া নং ${item.digits}` : `IslamQA Fatwa #${id}`),
           url: check.canonicalUrl,
-          questionNo: check.questionNo,
+          questionNo: id,
           verified: true,
         });
       }
     }
   }
 
-  // Also detect bare islamqa.org/hanafi URLs
-  const bareHanafiRegex = /https?:\/\/(?:www\.)?islamqa\.org\/hanafi\/[a-zA-Z0-9\-_%/]+/gi;
-  let bhm: RegExpExecArray | null;
-  while ((bhm = bareHanafiRegex.exec(cleanText)) !== null) {
-    const url = bhm[0];
-    const check = await verifyIslamQAUrl(url, langKey);
-    if (check.valid && check.canonicalUrl && !verifiedMap.has(check.canonicalUrl)) {
-      verifiedMap.set(check.canonicalUrl, {
-        title: check.title || "IslamQA.org Hanafi Fatwa",
-        url: check.canonicalUrl,
-        questionNo: check.questionNo,
-        verified: true,
-      });
-    }
+  // Restore protected items
+  for (const item of protectedItems) {
+    cleanText = cleanText.replace(item.placeholder, item.original);
   }
 
-  // STEP 7: If no verified sources found yet from LLM text, check fallbackSources
+  // STEP 5: If zero verified sources found so far, check ONLY genuine topical matches from fallback/archive
   if (verifiedMap.size === 0 && fallbackSources.length > 0) {
     for (const fb of fallbackSources) {
-      const check = await verifyIslamQAUrl(fb.url, langKey);
-      if (check.valid && check.canonicalUrl) {
-        verifiedMap.set(check.canonicalUrl, {
-          title: check.title || fb.title,
+      const check = await verifyIslamQAUrl(fb.url, langKey, { selectedSources });
+      if (
+        check.valid &&
+        check.canonicalUrl &&
+        !(userQuestion && isObviouslyOffTopic(userQuestion, check.title || fb.title || "", check.canonicalUrl))
+      ) {
+        addVerifiedSource({
+          title: check.title || fb.title || getHostname(check.canonicalUrl),
           url: check.canonicalUrl,
           questionNo: check.questionNo || fb.questionNo,
           verified: true,
@@ -859,116 +1287,110 @@ export async function sanitizeAndVerifyAllLinks(
     }
   }
 
-  // STEP 8: GUARANTEE: If STILL no verified sources, run smart topical matcher!
-  if (verifiedMap.size === 0) {
+  if (verifiedMap.size === 0 && userQuestion) {
     if (isHanafiSelected) {
-      const hanafiMatches = findTopicalHanafiFatwas(userQuestion + " " + cleanText, langKey);
+      const hanafiMatches = findTopicalHanafiFatwas(userQuestion, langKey);
       for (const h of hanafiMatches) {
-        verifiedMap.set(h.url, h);
+        addVerifiedSource({ ...h, priority: 95 });
       }
-    } else {
-      const topical = findTopicalIslamQAFatwas(userQuestion + " " + cleanText, langKey);
+    } else if (
+      selectedSources.includes("all") ||
+      selectedSources.includes("hanbali") ||
+      selectedSources.includes("salafi")
+    ) {
+      const topical = findTopicalIslamQAFatwas(userQuestion, langKey);
       for (const t of topical) {
-        verifiedMap.set(t.url, t);
+        const check = await verifyIslamQAUrl(t.questionNo || t.url, langKey, { selectedSources });
+        if (check.valid && check.canonicalUrl) {
+          addVerifiedSource({
+            title: check.title || t.title,
+            url: check.canonicalUrl,
+            questionNo: check.questionNo || t.questionNo,
+            verified: true,
+          });
+        }
       }
     }
   }
 
-  // Deduplicate verified sources by questionNo (or URL if questionNo not present)
-  const deduplicatedByQuestion = new Map<string, VerifiedSource>();
+  // STEP 6: Deduplicate by canonical URL / fatwa ID, rank by priority, cap to top 5 relevant verified sources
+  const deduped = new Map<string, VerifiedSource>();
   for (const src of verifiedMap.values()) {
-    // If Hanafi is selected, exclude generic portal homepages when exact articles are available
-    if (isHanafiSelected) {
-      const isGenericHomepage =
-        src.url.endsWith("/category/hanafi/") ||
-        src.url.endsWith("/category/hanafi") ||
-        src.url === "https://darulifta-deoband.com/en" ||
-        src.url === "https://alpha.hanafifiqh.net/" ||
-        src.url === "https://www.banuri.edu.pk/darulifta" ||
-        src.url === "https://www.iqa.info/";
-      if (isGenericHomepage) {
-        continue;
-      }
-    }
-
-    const key = src.questionNo || src.url;
-    const existing = deduplicatedByQuestion.get(key);
+    const key = src.questionNo ? `${getHostname(src.url)}_${src.questionNo}` : src.url.toLowerCase().replace(/\/+$/, "");
+    const existing = deduped.get(key);
     if (!existing) {
-      deduplicatedByQuestion.set(key, src);
+      deduped.set(key, src);
     } else {
-      if (isBengali && src.url.includes("/bn/")) {
-        deduplicatedByQuestion.set(key, src);
-      } else if (!isBengali && src.url.includes("/en/")) {
-        deduplicatedByQuestion.set(key, src);
+      if ((src.priority ?? 0) > (existing.priority ?? 0)) {
+        deduped.set(key, src);
+      } else if (isBengali && src.url.includes("/bn/") && !existing.url.includes("/bn/")) {
+        deduped.set(key, src);
+      } else if (!isBengali && src.url.includes("/en/") && !existing.url.includes("/en/")) {
+        deduped.set(key, src);
       }
     }
   }
 
-  const verifiedSources = Array.from(deduplicatedByQuestion.values());
+  const verifiedSources = Array.from(deduped.values())
+    .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+    .slice(0, 5);
 
-  // STEP 9: Format the Reference Section in Markdown with live Hyperlink URLs!
+  // STEP 7: Append cleanly formatted Verified Sources section ONLY if we actually have verified live sources
   if (verifiedSources.length > 0) {
-    // Check if markdown already has an existing references header
-    const refHeaderRegex = /(?:###?\s*(?:তথ্যসূত্র|রেফারেন্স|ফতোয়া লিংক|ফতোয়া লিংক|References|Sources|IslamQA References)[^\n]*)([\s\S]*)$/i;
-    const refHeaderMatch = cleanText.match(refHeaderRegex);
-
     let formattedReferenceSection = "";
-
     if (isHanafiSelected) {
       formattedReferenceSection = isBengali
-        ? `### 📚 হানাফী ফতোয়া রেফারেন্স ও সরাসরি তথ্যসূত্র লিঙ্ক (IslamQA.org Hanafi):\n\n` +
+        ? `### 📚 হানাফী ফতোয়া রেফারেন্স ও সরাসরি তথ্যসূত্র লিঙ্ক:\n\n` +
           verifiedSources
             .map((s, idx) => {
               const bnNum = convertEnglishDigitsToBengali(String(idx + 1));
               return `${bnNum}. 📄 **[${s.title}](${s.url})**\n   *${s.url}*`;
             })
             .join("\n\n")
-        : `### 📚 Verified Hanafi Fatwa References (IslamQA.org Hanafi):\n\n` +
+        : `### 📚 Verified Hanafi Fatwa References:\n\n` +
           verifiedSources
-            .map((s, idx) => {
-              return `${idx + 1}. 📄 **[${s.title}](${s.url})**\n   *${s.url}*`;
-            })
+            .map((s, idx) => `${idx + 1}. 📄 **[${s.title}](${s.url})**\n   *${s.url}*`)
             .join("\n\n");
+    } else if (preferredLanguage === "ar") {
+      formattedReferenceSection =
+        `### 📚 مراجع وروابط الفتاوى المعتمدة (Verified Sources):\n\n` +
+        verifiedSources
+          .map((s, idx) => {
+            const label = s.title || (s.questionNo ? `فتوى رقم #${s.questionNo}` : "مرجع فقهي معتمد");
+            return `${idx + 1}. 📄 **[${label}](${s.url})**\n   *${s.url}*`;
+          })
+          .join("\n\n");
+    } else if (preferredLanguage === "ur") {
+      formattedReferenceSection =
+        `### 📚 مستند حوالہ جات و فتاویٰ لنکس (Verified Sources):\n\n` +
+        verifiedSources
+          .map((s, idx) => {
+            const label = s.title || (s.questionNo ? `فتویٰ نمبر #${s.questionNo}` : "مستند شرعی ماخذ");
+            return `${idx + 1}. 📄 **[${label}](${s.url})**\n   *${s.url}*`;
+          })
+          .join("\n\n");
+    } else if (isBengali) {
+      formattedReferenceSection =
+        `### 📚 যাচাইকৃত ফতোয়া রেফারেন্স ও তথ্যসূত্র লিঙ্ক (Verified Sources):\n\n` +
+        verifiedSources
+          .map((s, idx) => {
+            const bnNum = convertEnglishDigitsToBengali(String(idx + 1));
+            const label = s.title || (s.questionNo ? `ফতোয়া নং ${convertEnglishDigitsToBengali(s.questionNo)}` : "প্রামাণ্য ফতোয়া উৎস");
+            return `${bnNum}. 📄 **[${label}](${s.url})**\n   *${s.url}*`;
+          })
+          .join("\n\n");
     } else {
-      formattedReferenceSection = preferredLanguage === "ar"
-        ? `### 📚 مراجع وروابط الفتاوى المعتمدة (Verified Sources):\n\n` +
-          verifiedSources
-            .map((s, idx) => {
-              const fatwaLabel = s.questionNo ? `فتوى رقم #${s.questionNo}` : (s.title || "مرجع فقهي معتمد");
-              return `${idx + 1}. 📄 **[${fatwaLabel}](${s.url})**\n   *${s.url}*`;
-            })
-            .join("\n\n")
-        : preferredLanguage === "ur"
-        ? `### 📚 مستند حوالہ جات و فتاویٰ لنکس (Verified Sources):\n\n` +
-          verifiedSources
-            .map((s, idx) => {
-              const fatwaLabel = s.questionNo ? `فتویٰ نمبر #${s.questionNo}` : (s.title || "مستند شرعی ماخذ");
-              return `${idx + 1}. 📄 **[${fatwaLabel}](${s.url})**\n   *${s.title && s.title !== fatwaLabel ? `${s.title} • ` : ""}${s.url}*`;
-            })
-            .join("\n\n")
-        : isBengali
-        ? `### 📚 সরাসরি ফতোয়া রেফারেন্স ও তথ্যসূত্র লিঙ্ক (Verified Sources):\n\n` +
-          verifiedSources
-            .map((s, idx) => {
-              const bnNum = convertEnglishDigitsToBengali(String(idx + 1));
-              const fatwaLabel = s.questionNo ? `ফতোয়া নং ${convertEnglishDigitsToBengali(s.questionNo)}` : (s.title || "প্রামাণ্য ফতোয়া উৎস");
-              return `${bnNum}. 📄 **[${fatwaLabel}](${s.url})**\n   *${s.title && s.title !== fatwaLabel ? `${s.title} • ` : ""}${s.url}*`;
-            })
-            .join("\n\n")
-        : `### 📚 Verified Fatwa References & Official Source Links:\n\n` +
-          verifiedSources
-            .map((s, idx) => {
-              const fatwaLabel = s.questionNo ? `Fatwa #${s.questionNo}` : (s.title || "Official Source");
-              return `${idx + 1}. 📄 **[${fatwaLabel}](${s.url})**\n   *${s.title && s.title !== fatwaLabel ? `${s.title} • ` : ""}${s.url}*`;
-            })
-            .join("\n\n");
+      formattedReferenceSection =
+        `### 📚 Verified Fatwa References & Official Source Links:\n\n` +
+        verifiedSources
+          .map((s, idx) => {
+            const label = s.title || (s.questionNo ? `Fatwa #${s.questionNo}` : "Official Source");
+            return `${idx + 1}. 📄 **[${label}](${s.url})**\n   *${s.url}*`;
+          })
+          .join("\n\n");
     }
 
-    if (refHeaderMatch) {
-      cleanText = cleanText.substring(0, refHeaderMatch.index).trimEnd() + "\n\n---\n\n" + formattedReferenceSection;
-    } else {
-      cleanText = cleanText.trimEnd() + "\n\n---\n\n" + formattedReferenceSection;
-    }
+    cleanText = cleanText.trimEnd() + "\n\n---\n\n" + formattedReferenceSection;
   }
 
   return {
