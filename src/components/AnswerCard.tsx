@@ -556,38 +556,15 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
                 <BookOpen className="w-4 h-4 text-stone-400 shrink-0" />
                 <span className="truncate">{t.ansFallbackNotice}</span>
               </div>
-              {(() => {
-                const schools = data.selectedSources || [];
-                let href = "https://islamqa.info";
-                let label = "islamqa.info";
-                if (schools.includes("hanafi") && !schools.includes("all")) {
-                  href = "https://islamqa.org/category/hanafi/";
-                  label = "islamqa.org/hanafi";
-                } else if (schools.includes("shafeyi") && !schools.includes("all")) {
-                  href = "https://islamqa.org/category/shafii/";
-                  label = "islamqa.org/shafii";
-                } else if (schools.includes("maliki") && !schools.includes("all")) {
-                  href = "https://islamqa.org/category/maliki/";
-                  label = "islamqa.org/maliki";
-                } else if (schools.includes("bibidh") && !schools.includes("all")) {
-                  href = "https://www.iqa.info/";
-                  label = "iqa.info";
-                } else if (schools.includes("shia") && !schools.includes("all")) {
-                  href = "https://www.al-islam.org/";
-                  label = "al-islam.org";
-                }
-                return (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 shrink-0"
-                  >
-                    <span>{label}</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                );
-              })()}
+              <a
+                href="https://islamqa.info"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 shrink-0"
+              >
+                <span>islamqa.info</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           )}
         </div>
