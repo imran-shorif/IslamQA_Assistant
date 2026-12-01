@@ -178,8 +178,8 @@ ${hanafiPromptGuidance}
 
 Provide a well-structured, clear synthesis with detailed evidences, rulings, and cite authentic fatwa references with hyperlinks from the authorized portals, and conclude with a clickable References section.`;
 
-    // Always use the optimal AI model version with quota fallback
-    const modelsToTry = ["gemini-3.1-flash-lite", "gemini-3.8-flash", "gemini-flash-latest"];
+    // Free-tier friendly: lightweight Flash-Lite models only
+    const modelsToTry = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
     let response: any = null;
     let lastError: any = null;
     let usedModel = modelsToTry[0];
