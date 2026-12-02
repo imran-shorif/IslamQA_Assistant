@@ -406,9 +406,17 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
       retrieval: retrieval
         ? {
             mode: hasEvidence ? "corpus" : "web-search",
+            retriever: retrieval.mode,
             searchQuery: retrieval.searchQuery,
             queryRewrite: retrieval.queryRewrite,
-            evidence: retrieval.evidence.map((e) => ({ label: e.label, chunkId: e.chunk.chunkId, url: e.chunk.url, score: Number(e.score.toFixed(3)) })),
+            evidence: retrieval.evidence.map((e) => ({
+              label: e.label,
+              chunkId: e.chunk.chunkId,
+              url: e.chunk.url,
+              score: Number(e.score.toFixed(4)),
+              bm25: e.bm25 && { score: Number(e.bm25.score.toFixed(3)), rank: e.bm25.rank },
+              dense: e.dense && { score: Number(e.dense.score.toFixed(4)), rank: e.dense.rank },
+            })),
           }
         : { mode: "web-search" },
     });

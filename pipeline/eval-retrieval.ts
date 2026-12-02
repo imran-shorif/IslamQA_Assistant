@@ -1,0 +1,133 @@
+/**
+ * Quick retrieval comparison: BM25 vs dense vs hybrid (RRF) — a development check toward RQ1,
+ * NOT the final thesis evaluation (that needs human relevance labels).
+ *
+ *   npx tsx pipeline/eval-retrieval.ts [--llm]
+ *
+ * Silver labels: a passage counts as relevant when its fatwa's collection topic (manifest.jsonl,
+ * assigned from the URL slug) equals the query's topic. Slug topics are incomplete (a relevant fatwa
+ * with an unusual slug counts as "not relevant"), so absolute numbers are a lower bound; the
+ * comparison between modes is what matters here.
+ *
+ * Metrics per mode, over Bengali / Banglish queries (LLM rewrite off unless --llm):
+ *   P@5, MRR@10 (fatwa level, ranking before the evidence gate)
+ *   evidence precision (share of gated evidence fatwas on topic) and "answered" (queries with ≥1 evidence)
+ */
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { GoogleGenAI } from "@google/genai";
+import "dotenv/config";
+import { loadCorpusIndex, rankCandidates, retrieveEvidence, glossaryTerms, type RetrievalMode } from "../server/retrieval";
+
+const QUERIES: { q: string; topic: string | string[] }[] = [
+  { q: "দাবা খেলা কি হালাল না হারাম?", topic: "chess" },
+  { q: "daba khela ki jayez?", topic: "chess" },
+  { q: "রোজা রেখে ইনহেলার ব্যবহার করলে কি রোজা ভেঙে যায়?", topic: ["medicine", "fasting"] },
+  { q: "রোজা অবস্থায় ইনজেকশন নেওয়া যাবে?", topic: ["medicine", "fasting"] },
+  { q: "ধূমপান করা কি হারাম?", topic: "smoking" },
+  { q: "সিগারেটের দোকানের আয় কি হালাল?", topic: "smoking" },
+  { q: "গান শোনা ও বাদ্যযন্ত্র বাজানো কি জায়েজ?", topic: "music" },
+  { q: "gaan shona ki haram?", topic: "music" },
+  { q: "সোনার উপর যাকাত কখন ফরজ হয়?", topic: "zakat" },
+  { q: "ব্যাংকের সুদ নেওয়া কি জায়েজ?", topic: "interest" },
+  { q: "বাড়ি কেনার জন্য মর্টগেজ নেওয়া যাবে?", topic: "interest" },
+  { q: "শরীরে ট্যাটু করা কি হারাম?", topic: "tattoo" },
+  { q: "বিয়েতে মোহর কত হওয়া উচিত?", topic: "marriage" },
+  { q: "তিন তালাক একসাথে দিলে কী হয়?", topic: "divorce" },
+  { q: "মেয়েদের হিজাব ও নিকাব পরা কি ফরজ?", topic: "hijab" },
+  { q: "প্রাণীর ছবি তোলা কি জায়েজ?", topic: "pictures" },
+  { q: "ওযু ভেঙে যাওয়ার কারণ কী?", topic: "wudu" },
+  { q: "ফরজ গোসলের নিয়ম কী?", topic: "wudu" },
+  { q: "মাসিক অবস্থায় কুরআন পড়া যাবে?", topic: "menstruation" },
+  { q: "সফরে নামাজ কসর করার নিয়ম", topic: "travel" },
+  { q: "কাজা নামাজ কীভাবে আদায় করব?", topic: "qada" },
+  { q: "কুরবানির পশুর বয়স কত হতে হবে?", topic: "qurbani" },
+  { q: "জানাযার নামাজের নিয়ম কী?", topic: "funeral" },
+  { q: "ইহরাম অবস্থায় কী কী নিষেধ?", topic: "hajj" },
+  { q: "মিরাস বা উত্তরাধিকার সম্পত্তি কীভাবে ভাগ হবে?", topic: "inheritance" },
+  { q: "দাড়ি কাটা বা ছাঁটা কি জায়েজ?", topic: "beard" },
+  { q: "পুরুষের জন্য সোনার আংটি পরা কি হারাম?", topic: "dress" },
+  { q: "বাড়িতে কুকুর পালা যাবে?", topic: "animals" },
+  { q: "কসম ভাঙলে কাফফারা কী?", topic: "oaths" },
+  { q: "জুমার নামাজ মিস করলে কী করতে হবে?", topic: "mosque" },
+  { q: "শেয়ার বাজারে বিনিয়োগ কি হালাল?", topic: "trade" },
+  { q: "জেলাটিন যুক্ত খাবার খাওয়া যাবে?", topic: "food" },
+];
+
+const MODES: RetrievalMode[] = ["bm25", "dense", "hybrid"];
+
+async function main() {
+  const useLlm = process.argv.includes("--llm");
+  const idx = await loadCorpusIndex();
+  if (!idx) throw new Error("index missing");
+  if (!idx.dense) throw new Error("dense index missing or stale: run pipeline/build-dense.ts");
+  const topicByFatwa = new Map<string, string>();
+  for (const l of (await readFile(path.join(process.cwd(), "pipeline", "data", "islamqa.org", "manifest.jsonl"), "utf8")).split("\n").filter(Boolean)) {
+    const m = JSON.parse(l);
+    topicByFatwa.set(m.fatwaId, m.topic);
+  }
+  const ai = useLlm ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : ({} as GoogleGenAI);
+  const all = () => true;
+
+  const rows: any[] = [];
+  const totals: Record<string, { p5: number; mrr: number; evOn: number; evAll: number; answered: number }> = {};
+  for (const mode of MODES) totals[mode] = { p5: 0, mrr: 0, evOn: 0, evAll: 0, answered: 0 };
+
+  for (const { q, topic } of QUERIES) {
+    const searchQuery = [q, ...glossaryTerms(q)].join(" ");
+    const row: any = { q, topic };
+    for (const mode of MODES) {
+      const { candidates } = await rankCandidates(idx, searchQuery, all, mode);
+      // fatwa-level ranking: first occurrence of each fatwa
+      const seen = new Set<string>();
+      const fatwaRank: string[] = [];
+      for (const c of candidates) {
+        const id = idx.chunks[c.docIndex].fatwaId;
+        if (!seen.has(id)) (seen.add(id), fatwaRank.push(id));
+      }
+      const topics = ([] as string[]).concat(topic);
+      const rel = (id: string) => topics.includes(topicByFatwa.get(id) || "");
+      const p5 = fatwaRank.slice(0, 5).filter(rel).length / 5;
+      const first = fatwaRank.slice(0, 10).findIndex(rel);
+      const mrr = first >= 0 ? 1 / (first + 1) : 0;
+
+      const r = await retrieveEvidence(ai, q, ["all"], { mode, noLlm: !useLlm });
+      const ev = r?.fatwas || [];
+      const evOn = ev.filter((f) => rel(f.fatwaId)).length;
+      totals[mode].p5 += p5;
+      totals[mode].mrr += mrr;
+      totals[mode].evOn += evOn;
+      totals[mode].evAll += ev.length;
+      totals[mode].answered += ev.length > 0 ? 1 : 0;
+      row[mode] = { p5, mrr: Number(mrr.toFixed(3)), evidence: `${evOn}/${ev.length}`, top: ev.slice(0, 3).map((f) => f.title.slice(0, 50)) };
+    }
+    rows.push(row);
+    console.log(
+      `${q.padEnd(48).slice(0, 48)} ${String(topic).padEnd(16)} ` +
+        MODES.map((m) => `${m}: P@5 ${row[m].p5.toFixed(1)} ev ${row[m].evidence}`).join(" | ")
+    );
+  }
+
+  const n = QUERIES.length;
+  const summary = Object.fromEntries(
+    MODES.map((m) => [
+      m,
+      {
+        "P@5": Number((totals[m].p5 / n).toFixed(3)),
+        "MRR@10": Number((totals[m].mrr / n).toFixed(3)),
+        evidencePrecision: Number((totals[m].evOn / Math.max(1, totals[m].evAll)).toFixed(3)),
+        answered: `${totals[m].answered}/${n}`,
+      },
+    ])
+  );
+  console.log("\nSummary (silver labels from slug topics; LLM rewrite " + (useLlm ? "on" : "off") + "):");
+  console.table(summary);
+  const out = path.join(process.cwd(), "pipeline", "data", "index", `eval-retrieval-${useLlm ? "llm" : "nollm"}.json`);
+  await writeFile(out, JSON.stringify({ at: new Date().toISOString(), useLlm, summary, rows }, null, 2), "utf8");
+  console.log(`Saved ${out}`);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

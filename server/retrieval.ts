@@ -13,6 +13,8 @@ import type { GoogleGenAI } from "@google/genai";
 import { searchBm25, tokenize, type Bm25Index } from "../pipeline/lib/bm25";
 import type { ChunkRecord } from "../pipeline/lib/chunker";
 import { getPortalsForSelection } from "./madhhabPortals";
+import { createHash } from "node:crypto";
+import { embedQuery, getEmbedder, loadDenseIndex, rrfFuse, searchDense, RRF_RHO, type DenseIndex } from "../pipeline/lib/dense";
 
 const INDEX_DIR = path.join(process.cwd(), "pipeline", "data", "index");
 
@@ -89,11 +91,13 @@ const GLOSSARY: { match: RegExp; en: string }[] = [
 interface LoadedIndex {
   bm25: Bm25Index;
   chunks: ChunkRecord[];
+  /** null when the dense index is missing or stale: retrieval then falls back to BM25 only */
+  dense: DenseIndex | null;
 }
 
 let loaded: LoadedIndex | null | undefined;
 
-/** Loads the index once; returns null when it has not been built yet (retrieval then stays off). */
+/** Loads the indexes once; returns null when they have not been built yet (retrieval then stays off). */
 export async function loadCorpusIndex(): Promise<LoadedIndex | null> {
   if (loaded !== undefined) return loaded;
   try {
@@ -102,8 +106,19 @@ export async function loadCorpusIndex(): Promise<LoadedIndex | null> {
       .split("\n")
       .filter(Boolean)
       .map((l) => JSON.parse(l));
-    loaded = { bm25, chunks };
-    console.log(`[retrieval] corpus index loaded: ${chunks.length} passages`);
+    let dense = await loadDenseIndex(INDEX_DIR);
+    if (dense) {
+      const meta = JSON.parse(await readFile(path.join(INDEX_DIR, "dense.json"), "utf8"));
+      const ids = createHash("sha256").update(chunks.map((c) => c.chunkId).join("\n")).digest("hex");
+      if (dense.count !== chunks.length || meta.chunkIdsSha256 !== ids) {
+        console.log("[retrieval] dense index is stale (run: npx tsx pipeline/build-dense.ts) — using BM25 only");
+        dense = null;
+      }
+    }
+    loaded = { bm25, chunks, dense };
+    console.log(`[retrieval] corpus index loaded: ${chunks.length} passages, dense: ${dense ? `${dense.model} (${dense.dim}d)` : "off"}`);
+    // Warm the query encoder in the background so the first question does not wait for it
+    if (dense) getEmbedder().catch((e) => console.log(`[retrieval] query encoder failed to load: ${e?.message || e}`));
   } catch {
     loaded = null;
     console.log("[retrieval] no corpus index found (run: npx tsx pipeline/build-index.ts) — corpus retrieval disabled");
@@ -139,11 +154,15 @@ export interface EvidencePassage {
   label: string; // "E1", "E2", …
   chunk: ChunkRecord;
   score: number;
+  bm25?: { score: number; rank: number };
+  dense?: { score: number; rank: number };
 }
 
 export interface RetrievalResult {
   searchQuery: string;
   queryRewrite: { glossary: string[]; llm: string };
+  /** Retrieval mode actually used (hybrid falls back to bm25 when the dense index is missing) */
+  mode: RetrievalMode;
   evidence: EvidencePassage[];
   /** One entry per fatwa, in rank order */
   fatwas: { url: string; title: string; madhhab: string; institution: string; fatwaId: string; originalSourceUrl?: string }[];
@@ -155,7 +174,7 @@ export interface RetrievalResult {
  */
 const GENERIC_TOKENS = new Set(
   tokenize(
-    "halal haram permissible impermissible permitted allowed forbidden prohibited makruh disliked ruling rule rules hukum fatwa fatwas islam islamic sharia shariah fiqh madhhab madhab madhahib madhhabs madhabs mazhab school schools opinion view views scholar scholars according question answer muslim muslims law laws regarding ruling evidence condition conditions"
+    "halal haram permissible impermissible permitted allowed forbidden prohibited makruh disliked ruling rule rules hukum fatwa fatwas islam islamic sharia shariah fiqh madhhab madhab madhahib madhhabs madhabs mazhab hanafi hanafis shafii shafi shafis shafiee maliki malikis hanbali hanbalis salafi salafis sunni jurists jurisprudence requirement requirements school schools opinion view views scholar scholars according question answer muslim muslims law laws regarding ruling evidence condition conditions"
   )
 );
 
@@ -178,47 +197,115 @@ const MIN_TOPIC_COVERAGE = 0.5;
 const MAX_FATWAS = 5;
 const MAX_PASSAGES_PER_FATWA = 2;
 const EVIDENCE_BUDGET_CHARS = 7000; // thesis B: evidence context budget
-const MIN_TOP_SCORE = 3; // below this the best match is too weak to call evidence
-const RELATIVE_CUTOFF = 0.35; // keep passages scoring at least 35% of the best one
+const MIN_TOP_SCORE = 3; // BM25: below this the best match is too weak to call evidence
+const RELATIVE_CUTOFF = 0.35; // BM25: keep passages scoring at least 35% of the best one
+const K_LEXICAL = 30; // k_ℓ: BM25 candidates
+const K_DENSE = 30; // k_d: dense candidates
+const DENSE_MIN_SIM = 0.82; // dense: cosine below this is not evidence on its own
+const DENSE_MARGIN = 0.04; // dense: keep passages within this margin of the best cosine
+/** Without topic terms (no glossary/LLM match) a dense-only hit must be clearly on topic */
+const DENSE_MIN_SIM_NO_TOPIC = 0.86;
 
-export async function retrieveEvidence(ai: GoogleGenAI, question: string, selectedSources: string[]): Promise<RetrievalResult | null> {
+export type RetrievalMode = "bm25" | "dense" | "hybrid";
+export const DEFAULT_RETRIEVAL_MODE: RetrievalMode = (process.env.RETRIEVAL_MODE as RetrievalMode) || "hybrid";
+
+export interface RetrievalOptions {
+  mode?: RetrievalMode;
+  /** Topic-coverage filter (on by default); experiments can switch it off */
+  topicFilter?: boolean;
+  /** Skip the LLM rewrite (offline tests / ablation) */
+  noLlm?: boolean;
+}
+
+export interface Candidate {
+  docIndex: number;
+  /** Fusion score (RRF), or the single list's score in bm25 / dense mode */
+  score: number;
+  bm25?: { score: number; rank: number };
+  dense?: { score: number; rank: number };
+}
+
+/**
+ * Candidate generation (thesis Ch. 3.3): BM25 top-k_ℓ and dense top-k_d over the allowed passages,
+ * merged with Reciprocal Rank Fusion. Each candidate keeps both lists' scores and ranks so the
+ * evidence gate and the evaluation can see why it was retrieved.
+ */
+export async function rankCandidates(
+  idx: LoadedIndex,
+  searchQuery: string,
+  allow: (i: number) => boolean,
+  mode: RetrievalMode
+): Promise<{ mode: RetrievalMode; candidates: Candidate[] }> {
+  const effective: RetrievalMode = mode !== "bm25" && !idx.dense ? "bm25" : mode;
+  const lexical = effective === "dense" ? [] : searchBm25(idx.bm25, searchQuery, K_LEXICAL, allow);
+  const dense = effective === "bm25" ? [] : searchDense(idx.dense!, await embedQuery(searchQuery), K_DENSE, allow);
+
+  const info = new Map<number, Candidate>();
+  const get = (d: number) => info.get(d) || (info.set(d, { docIndex: d, score: 0 }), info.get(d)!);
+  lexical.forEach((h, r) => (get(h.docIndex).bm25 = { score: h.score, rank: r + 1 }));
+  dense.forEach((h, r) => (get(h.docIndex).dense = { score: h.score, rank: r + 1 }));
+
+  let candidates: Candidate[];
+  if (effective === "bm25") candidates = lexical.map((h) => ({ ...get(h.docIndex), score: h.score }));
+  else if (effective === "dense") candidates = dense.map((h) => ({ ...get(h.docIndex), score: h.score }));
+  else candidates = rrfFuse([lexical, dense], RRF_RHO).map((f) => ({ ...get(f.docIndex), score: f.score }));
+  return { mode: effective, candidates };
+}
+
+export async function retrieveEvidence(
+  ai: GoogleGenAI,
+  question: string,
+  selectedSources: string[],
+  options: RetrievalOptions = {}
+): Promise<RetrievalResult | null> {
   const idx = await loadCorpusIndex();
   if (!idx) return null;
+  const requestedMode = options.mode || DEFAULT_RETRIEVAL_MODE;
 
   // Only madhhabs whose selected portal list actually contains the corpus source
   const allowedDomains = new Set(getPortalsForSelection(selectedSources).map((p) => p.domain));
   const madhhabs = selectedSources.includes("all")
     ? null
     : selectedSources.map((s) => SELECTION_TO_CORPUS_MADHHAB[s]).filter(Boolean);
-  if (madhhabs && madhhabs.length === 0) return { searchQuery: "", queryRewrite: { glossary: [], llm: "" }, evidence: [], fatwas: [] };
+  if (madhhabs && madhhabs.length === 0) return { searchQuery: "", queryRewrite: { glossary: [], llm: "" }, mode: requestedMode, evidence: [], fatwas: [] };
 
   const glossary = glossaryTerms(question);
-  const llm = isPlainEnglish(question) ? "" : await llmKeywords(ai, question);
+  const llm = options.noLlm || isPlainEnglish(question) ? "" : await llmKeywords(ai, question);
   const searchQuery = [question, ...glossary, llm].filter(Boolean).join(" ");
 
   const allow = (i: number) => {
     const c = idx.chunks[i];
     return allowedDomains.has(c.source) && (!madhhabs || madhhabs.includes(c.madhhab));
   };
-  const hits = searchBm25(idx.bm25, searchQuery, 30, allow);
-  if (!hits.length || hits[0].score < MIN_TOP_SCORE) {
-    return { searchQuery, queryRewrite: { glossary, llm }, evidence: [], fatwas: [] };
-  }
+  const { mode, candidates } = await rankCandidates(idx, searchQuery, allow, requestedMode);
+  const empty = { searchQuery, queryRewrite: { glossary, llm }, mode, evidence: [], fatwas: [] };
+  if (!candidates.length) return empty;
 
   // Topic terms: the English terms from the glossary / LLM rewrite (or the English question itself),
   // without generic ruling words. A passage is evidence only if it covers the topic.
   const topicSource = glossary.length || llm ? [...glossary, llm].join(" ") : question;
-  const topicTokens = [...new Set(tokenize(topicSource))].filter((t) => !GENERIC_TOKENS.has(t) && /^[a-z]/.test(t));
+  const topicTokens =
+    options.topicFilter === false ? [] : [...new Set(tokenize(topicSource))].filter((t) => !GENERIC_TOKENS.has(t) && /^[a-z]/.test(t));
+  const hasTopic = topicTokens.some((t) => (idx.bm25.postings[t]?.length || 0) > 0);
 
-  const cutoff = hits[0].score * RELATIVE_CUTOFF;
+  // Evidence gate: a candidate must be strong in at least one list (fusion decides the order only).
+  const bestBm25 = Math.max(0, ...candidates.map((c) => c.bm25?.score || 0));
+  const bestDense = Math.max(0, ...candidates.map((c) => c.dense?.score || 0));
+  const bm25Strong = (c: Candidate) => !!c.bm25 && bestBm25 >= MIN_TOP_SCORE && c.bm25.score >= bestBm25 * RELATIVE_CUTOFF;
+  const denseMin = hasTopic ? DENSE_MIN_SIM : DENSE_MIN_SIM_NO_TOPIC;
+  const denseStrong = (c: Candidate) => !!c.dense && c.dense.score >= denseMin && c.dense.score >= bestDense - DENSE_MARGIN;
+
   const perFatwa = new Map<string, number>();
   const fatwaOrder: string[] = [];
   const evidence: EvidencePassage[] = [];
   let budget = EVIDENCE_BUDGET_CHARS;
-  for (const h of hits) {
-    if (h.score < cutoff) break;
+  // Topic words were found but none occurs in the corpus: lexical matches can only be on the generic
+  // words, so only a clearly on-topic dense match may count.
+  const topicMissing = topicTokens.length > 0 && !hasTopic;
+  for (const h of candidates) {
+    if (topicMissing ? !denseStrong(h) : !bm25Strong(h) && !denseStrong(h)) continue;
     const c = idx.chunks[h.docIndex];
-    if (topicTokens.length > 0) {
+    if (hasTopic) {
       const chunkTokens = new Set(tokenize(`${c.title}\n${c.question}\n${c.text}`));
       if (topicCoverage(idx, topicTokens, chunkTokens) < MIN_TOPIC_COVERAGE) continue;
     }
@@ -229,14 +316,14 @@ export async function retrieveEvidence(ai: GoogleGenAI, question: string, select
     budget -= c.text.length;
     if (!perFatwa.has(key)) fatwaOrder.push(key);
     perFatwa.set(key, (perFatwa.get(key) || 0) + 1);
-    evidence.push({ label: `E${evidence.length + 1}`, chunk: c, score: h.score });
+    evidence.push({ label: `E${evidence.length + 1}`, chunk: c, score: h.score, bm25: h.bm25, dense: h.dense });
   }
 
   const fatwas = fatwaOrder.map((key) => {
     const c = evidence.find((e) => `${e.chunk.source}:${e.chunk.fatwaId}` === key)!.chunk;
     return { url: c.url, title: c.title, madhhab: c.madhhab, institution: c.institution, fatwaId: c.fatwaId, originalSourceUrl: c.originalSourceUrl };
   });
-  return { searchQuery, queryRewrite: { glossary, llm }, evidence, fatwas };
+  return { searchQuery, queryRewrite: { glossary, llm }, mode, evidence, fatwas };
 }
 
 /** Evidence block for the prompt: each passage with its fatwa page URL and metadata. */
