@@ -423,19 +423,6 @@ export function findTopicalHanafiFatwas(
     }));
   }
 
-  // Default fallback for Hanafi: Top foundational Hanafi fatwas from IslamQA.org
-  return [
-    {
-      title: preferredLang === "bn" ? HANAFI_ISLAMQA_DATABASE[0].titleBn : HANAFI_ISLAMQA_DATABASE[0].titleEn,
-      url: HANAFI_ISLAMQA_DATABASE[0].url,
-      questionNo: HANAFI_ISLAMQA_DATABASE[0].id,
-      verified: true,
-    },
-    {
-      title: preferredLang === "bn" ? HANAFI_ISLAMQA_DATABASE[9].titleBn : HANAFI_ISLAMQA_DATABASE[9].titleEn,
-      url: HANAFI_ISLAMQA_DATABASE[9].url,
-      questionNo: HANAFI_ISLAMQA_DATABASE[9].id,
-      verified: true,
-    },
-  ];
+  // No topical match: return nothing rather than unrelated fatwas.
+  return [];
 }

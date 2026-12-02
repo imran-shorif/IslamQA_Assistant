@@ -10,7 +10,10 @@ import {
   verifyIslamQAUrl,
   convertBengaliDigitsToEnglish,
   getApprovedPortalInfo,
+  resolveGroundingRedirect,
+  isUrlOnDomains,
 } from "./server/linkVerifier";
+import { retrieveEvidence, formatEvidenceForPrompt, loadCorpusIndex } from "./server/retrieval";
 import {
   getPortalsForSelection,
   APPROVED_DOMAINS,
@@ -40,6 +43,10 @@ interface SourceItem {
   url: string;
   questionNo?: string;
   snippet?: string;
+  /** Page returned by Google Search grounding for this query (known to exist). */
+  trusted?: boolean;
+  /** Fatwa page from our own collected corpus (already fetched and parsed). */
+  preverified?: boolean;
 }
 
 function buildSystemInstruction(selectedSources: string[], portals: PortalInfo[]): string {
@@ -84,7 +91,9 @@ CRITICAL RULES:
 3. ZERO TOLERANCE FOR HALLUCINATION & REAL WEBPAGE URL REQUIREMENT:
    - Do NOT invent fake rulings, non-existent Hadith attributions, or fabricate broken URLs.
    - Ground every statement strictly in authentic Islamic jurisprudence from the authorized institutions.
-   - Provide the specific webpage URL or verified portal link for the source so that the user can immediately click through and verify the ruling's authenticity on the original webpage.
+   - Provide the specific webpage URL of the exact fatwa/article you used, so that the user can immediately click through and verify the ruling on the original webpage.
+   - NEVER link a portal homepage, a category/section listing, or a search page as a reference. Only link an exact fatwa/article page that you actually found (via search) on one of the approved portals above.
+   - If you could not find an exact page for a point, name the institution in plain text WITHOUT a link. Links that are not exact, real pages on the selected portals are removed automatically.
 
 4. STRUCTURE OF ANSWER:
    - **Direct Ruling / মূল হুকুম (Verdict Summary)**: Clear, unambiguous 1-2 sentence ruling (হালাল, হারাম, জায়েজ, না-জায়েজ, মাকরূহ, মুস্তাহাব ইত্যাদি).
@@ -94,7 +103,8 @@ CRITICAL RULES:
 5. CLICKABLE REFERENCES SECTION AT THE END:
    - Conclude every response with a dedicated references section containing live hyperlinks:
      ### তথ্যসূত্র ও ফতোয়া রেফারেন্স লিঙ্ক (Verified Sources):
-     - [🔗 ইসলামকিউএ হানাফী ফতোয়া](https://islamqa.org/hanafi/...)
+     - [🔗 ইসলামকিউএ হানাফী ফতোয়া](https://islamqa.org/hanafi/...)  <- exact fatwa page URL only
+   - List only exact fatwa/article pages here — never homepages or category pages.
 
 6. LANGUAGE & TONE:
    - Answer in the user's requested language (Bengali if queried in Bengali, English if in English, Arabic if in Arabic, Urdu if in Urdu).
@@ -155,18 +165,45 @@ app.post("/api/ask", async (req, res) => {
           snippet: "IslamQA.org Hanafi Archive Exact Webpage",
         });
       }
-      hanafiPromptGuidance = `\nCRITICAL MANDATE FOR HANAFI SCHOOL INQUIRY:
-The user selected the HANAFI school. The primary, authoritative source is IslamQA.org (https://islamqa.org/category/hanafi/).
+      hanafiPromptGuidance =
+        hanafiFatwas.length > 0
+          ? `\nCRITICAL MANDATE FOR HANAFI SCHOOL INQUIRY:
+The user selected the HANAFI school. The primary, authoritative source is IslamQA.org's Hanafi section.
 Here are the exact matching verified Hanafi fatwa webpages from IslamQA.org for this inquiry:
 ${hanafiFatwas.map((f) => `- [${f.title}](${f.url}) -> Exact live URL: ${f.url}`).join("\n")}
-You MUST ground your response primarily in the Hanafi position from IslamQA.org and explicitly cite and hyperlink these exact live article URLs in your text. Do NOT cite the general category homepage. Supporting Hanafi sources (Deoband, Banuri, Hanafi Fiqh BD, IQA) have secondary weight.`;
-    } else {
-      candidateSources = portals.map((p) => ({
-        title: p.name,
-        url: p.url,
-        snippet: p.descriptionBn,
-      }));
+You MUST ground your response primarily in the Hanafi position from IslamQA.org and explicitly cite and hyperlink these exact live article URLs in your text. Do NOT cite the general category homepage. Supporting Hanafi sources (Deoband, Banuri, Hanafi Fiqh BD, IQA) have secondary weight.`
+          : `\nCRITICAL MANDATE FOR HANAFI SCHOOL INQUIRY:
+The user selected the HANAFI school. Search the approved Hanafi portals (IslamQA.org Hanafi section, Darul Uloom Deoband, Hanafi Fiqh BD, Banuri Town, IQA) for the exact fatwa page on this question and cite that exact page URL. Do NOT cite category pages or homepages.`;
     }
+    // Portal homepages are NOT added as references: they are only listed in the prompt
+    // as the places to search. References must be exact pages found for this question.
+
+    // Retrieve evidence passages from our own collected corpus (BM25 over pipeline/data/index)
+    const retrieval = await retrieveEvidence(ai, question.trim(), selectedSources).catch((err) => {
+      console.error("[retrieval] failed:", err);
+      return null;
+    });
+    const hasEvidence = !!retrieval && retrieval.evidence.length > 0;
+    if (hasEvidence) {
+      // Corpus evidence replaces the keyword-matched legacy Hanafi archive
+      hanafiPromptGuidance = "";
+      candidateSources = [];
+    }
+
+    const evidenceInstruction = hasEvidence
+      ? `
+
+RETRIEVED EVIDENCE FROM THE SEARCH FATWA CORPUS (fatwas collected from the approved portals for the selected school(s)):
+
+${formatEvidenceForPrompt(retrieval!)}
+
+EVIDENCE RULES (these override any conflicting instruction above):
+- Base the ruling and every factual claim ONLY on the evidence passages above. Do not add rulings, Hadith attributions, book names or numbers that are not in the passages.
+- Cite each claim with a markdown link to the exact fatwa URL of the passage it comes from, e.g. [Shariahboard fatwa](https://islamqa.org/hanafi/...). Use only the URLs given above.
+- Present each school's position from the fatwas of that school (the madhhab is shown on each passage). If a selected school has no passage above, say plainly that no fatwa from that school was found in the corpus for this question — do not fill it in from memory.
+- Translate faithfully into the answer language, keeping every condition and qualification of the original.
+- If the evidence does not answer part of the question, say so instead of guessing.`
+      : "";
 
     const userPrompt = `User Islamic Question:
 "${question.trim()}"
@@ -174,9 +211,9 @@ ${languageInstruction}
 
 Selected Madhhabs / Source Schools: [${selectedSources.join(", ")}]
 Authorized Portals to consult & cite: ${portalsListForPrompt}
-${hanafiPromptGuidance}
+${hanafiPromptGuidance}${evidenceInstruction}
 
-Provide a well-structured, clear synthesis with detailed evidences, rulings, and cite authentic fatwa references with hyperlinks from the authorized portals, and conclude with a clickable References section.`;
+Provide a well-structured, clear synthesis with detailed evidences, rulings, and cite authentic fatwa references with hyperlinks${hasEvidence ? " to the evidence fatwa pages" : " from the authorized portals"}, and conclude with a clickable References section.`;
 
     // Free-tier friendly: lightweight Flash-Lite models only
     const modelsToTry = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
@@ -184,7 +221,7 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
     let lastError: any = null;
     let usedModel = modelsToTry[0];
 
-    // 1. First attempt: with Google Search grounding tool to find live citations
+    // 1. First attempt: grounded in corpus evidence when we have it; otherwise with Google Search grounding
     for (const model of modelsToTry) {
       try {
         response = await ai.models.generateContent({
@@ -192,7 +229,7 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
           contents: userPrompt,
           config: {
             systemInstruction,
-            tools: [{ googleSearch: {} }],
+            ...(hasEvidence ? {} : { tools: [{ googleSearch: {} }] }),
             temperature: 0.2,
           },
         });
@@ -262,22 +299,39 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
 
     const rawAnswerText = response.text || "No response received.";
 
-    // Extract grounding sources from Google Search grounding (if present)
-    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    for (const chunk of rawChunks) {
-      if (chunk.web && chunk.web.uri) {
-        const uri = chunk.web.uri;
-        const isApproved = APPROVED_DOMAINS.some((d) => uri.includes(d));
-        if (isApproved) {
-          const match = uri.match(/\/answers\/(\d+)/);
-          const qNo = match ? match[1] : undefined;
-          candidateSources.push({
-            title: chunk.web.title || `Fatwa Reference`,
-            url: uri,
-            questionNo: qNo,
-          });
-        }
+    // Corpus fatwas become references: the ones the answer actually links to,
+    // or all retrieved fatwas when the model cited none of them explicitly.
+    if (hasEvidence) {
+      const norm = (u: string) => u.replace(/\/+$/, "").toLowerCase();
+      const answerLower = rawAnswerText.toLowerCase();
+      const cited = retrieval!.fatwas.filter((f) => answerLower.includes(norm(f.url)));
+      for (const f of cited.length > 0 ? cited : retrieval!.fatwas) {
+        candidateSources.push({ title: f.title, url: f.url, questionNo: f.fatwaId, trusted: true, preverified: true });
       }
+    }
+
+    // Extract grounding sources from Google Search grounding (if present).
+    // Grounding URIs are vertexaisearch redirect links, so resolve each to the real page first,
+    // then keep only pages on the selected madhhab's portals.
+    const selectedDomains = portals.map((p) => p.domain);
+    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+    const groundedPages = await Promise.all(
+      rawChunks
+        .filter((chunk: any) => chunk?.web?.uri)
+        .map(async (chunk: any) => {
+          const realUrl = await resolveGroundingRedirect(chunk.web.uri);
+          return realUrl ? { url: realUrl, title: chunk.web.title as string | undefined } : null;
+        })
+    );
+    for (const page of groundedPages) {
+      if (!page || !isUrlOnDomains(page.url, selectedDomains)) continue;
+      const match = page.url.match(/\/answers\/(\d+)/);
+      candidateSources.push({
+        title: page.title || `Fatwa Reference`,
+        url: page.url,
+        questionNo: match ? match[1] : undefined,
+        trusted: true,
+      });
     }
 
     // Extract any IslamQA.org Hanafi URLs mentioned in text
@@ -304,14 +358,15 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
 
     // Also extract any other approved portal URLs mentioned in text
     for (const domain of APPROVED_DOMAINS) {
-      if (domain === "islamqa.info" || domain === "islamqa.org") continue;
-      const domainRegex = new RegExp(`https?:\\/\\/(?:[a-zA-Z0-9-_.]+\\.)?${domain.replace(".", "\\.")}[a-zA-Z0-9\\-_/%#?&=.]*`, "gi");
+      if (domain === "islamqa.info") continue;
+      const domainRegex = new RegExp(`https?:\\/\\/(?:[a-zA-Z0-9-_.]+\\.)?${domain.replace(/\./g, "\\.")}[a-zA-Z0-9\\-_/%#?&=.]*`, "gi");
       let dMatch: RegExpExecArray | null;
       while ((dMatch = domainRegex.exec(rawAnswerText)) !== null) {
-        const portalInfo = getApprovedPortalInfo(dMatch[0], language);
+        const foundUrl = dMatch[0].replace(/[.,;:]+$/, "");
+        const portalInfo = getApprovedPortalInfo(foundUrl, language);
         candidateSources.push({
           title: portalInfo ? portalInfo.name : domain,
-          url: dMatch[0],
+          url: foundUrl,
         });
       }
     }
@@ -347,6 +402,15 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
       timestamp: Date.now(),
       model: `${usedModel} (Search Fatwa Engine)`,
       selectedSources,
+      // Retrieval trace for evaluation logs (thesis Ch. 3.6): what was searched and which passages were used
+      retrieval: retrieval
+        ? {
+            mode: hasEvidence ? "corpus" : "web-search",
+            searchQuery: retrieval.searchQuery,
+            queryRewrite: retrieval.queryRewrite,
+            evidence: retrieval.evidence.map((e) => ({ label: e.label, chunkId: e.chunk.chunkId, url: e.chunk.url, score: Number(e.score.toFixed(3)) })),
+          }
+        : { mode: "web-search" },
     });
   } catch (error: any) {
     console.error("Error processing Search Fatwa query:", error);
@@ -403,6 +467,8 @@ async function startServer() {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
+
+  await loadCorpusIndex();
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);

@@ -528,7 +528,9 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
           </div>
         </section>
 
-        {/* References Section */}
+        {/* References Section — only exact, verified fatwa pages; hidden when none were found
+            (the answer text itself then explains that no specific page could be verified) */}
+        {data.sources.length > 0 && (
         <div className="mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-stone-200 dark:border-stone-800">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
             <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
@@ -544,30 +546,13 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
             {t.ansSourcesIntro}
           </p>
 
-          {data.sources.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-              {data.sources.map((src, idx) => (
-                <SourceCard key={idx} source={src} index={idx} language={language} />
-              ))}
-            </div>
-          ) : (
-            <div className="bg-stone-50 dark:bg-stone-850 border border-stone-200 dark:border-stone-800 rounded-xl p-3 sm:p-3.5 flex items-center justify-between gap-2 text-xs text-stone-600 dark:text-stone-300">
-              <div className="flex items-center gap-2 min-w-0">
-                <BookOpen className="w-4 h-4 text-stone-400 shrink-0" />
-                <span className="truncate">{t.ansFallbackNotice}</span>
-              </div>
-              <a
-                href="https://islamqa.info"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 dark:text-blue-400 hover:underline font-semibold flex items-center gap-1 shrink-0"
-              >
-                <span>islamqa.info</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+            {data.sources.map((src, idx) => (
+              <SourceCard key={idx} source={src} index={idx} language={language} />
+            ))}
+          </div>
         </div>
+        )}
       </div>
     </article>
   );
