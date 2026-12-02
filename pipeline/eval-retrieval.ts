@@ -18,6 +18,7 @@ import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
 import "dotenv/config";
 import { loadCorpusIndex, rankCandidates, retrieveEvidence, glossaryTerms, type RetrievalMode } from "../server/retrieval";
+import { rerankScores, RERANK_MODELS, type RerankModelKey } from "./lib/rerank";
 
 const QUERIES: { q: string; topic: string | string[] }[] = [
   { q: "দাবা খেলা কি হালাল না হারাম?", topic: "chess" },
@@ -54,7 +55,15 @@ const QUERIES: { q: string; topic: string | string[] }[] = [
   { q: "জেলাটিন যুক্ত খাবার খাওয়া যাবে?", topic: "food" },
 ];
 
-const MODES: RetrievalMode[] = ["bm25", "dense", "hybrid"];
+type Config = { name: string; mode: RetrievalMode; rerank: RerankModelKey | null };
+const CONFIGS: Config[] = [
+  { name: "bm25", mode: "bm25", rerank: null },
+  { name: "dense", mode: "dense", rerank: null },
+  { name: "hybrid", mode: "hybrid", rerank: null },
+  { name: "hybrid+minilm", mode: "hybrid", rerank: "minilm" },
+  ...(process.argv.includes("--bge") ? [{ name: "hybrid+bge-m3", mode: "hybrid" as RetrievalMode, rerank: "bge-m3" as RerankModelKey }] : []),
+];
+const MODES = CONFIGS.map((c) => c.name);
 
 async function main() {
   const useLlm = process.argv.includes("--llm");
@@ -74,10 +83,18 @@ async function main() {
   for (const mode of MODES) totals[mode] = { p5: 0, mrr: 0, evOn: 0, evAll: 0, answered: 0 };
 
   for (const { q, topic } of QUERIES) {
-    const searchQuery = [q, ...glossaryTerms(q)].join(" ");
+    const gloss = glossaryTerms(q);
+    const searchQuery = [q, ...gloss].join(" ");
     const row: any = { q, topic };
-    for (const mode of MODES) {
-      const { candidates } = await rankCandidates(idx, searchQuery, all, mode);
+    for (const cfg of CONFIGS) {
+      const mode = cfg.name;
+      let { candidates } = await rankCandidates(idx, searchQuery, all, cfg.mode);
+      if (cfg.rerank) {
+        const top = candidates.slice(0, 20);
+        const rq = RERANK_MODELS[cfg.rerank].multilingual ? searchQuery : gloss.length ? gloss.join(" ") : q;
+        const s = await rerankScores(cfg.rerank, rq, top.map((c) => `${idx.chunks[c.docIndex].title}\n${idx.chunks[c.docIndex].text}`));
+        candidates = top.map((c, i) => ({ ...c, score: s[i] })).sort((a, b) => b.score - a.score);
+      }
       // fatwa-level ranking: first occurrence of each fatwa
       const seen = new Set<string>();
       const fatwaRank: string[] = [];
@@ -91,7 +108,7 @@ async function main() {
       const first = fatwaRank.slice(0, 10).findIndex(rel);
       const mrr = first >= 0 ? 1 / (first + 1) : 0;
 
-      const r = await retrieveEvidence(ai, q, ["all"], { mode, noLlm: !useLlm });
+      const r = await retrieveEvidence(ai, q, ["all"], { mode: cfg.mode, rerank: cfg.rerank, noLlm: !useLlm });
       const ev = r?.fatwas || [];
       const evOn = ev.filter((f) => rel(f.fatwaId)).length;
       totals[mode].p5 += p5;
@@ -104,7 +121,7 @@ async function main() {
     rows.push(row);
     console.log(
       `${q.padEnd(48).slice(0, 48)} ${String(topic).padEnd(16)} ` +
-        MODES.map((m) => `${m}: P@5 ${row[m].p5.toFixed(1)} ev ${row[m].evidence}`).join(" | ")
+        MODES.map((m) => `${m} ${row[m].p5.toFixed(1)}/${row[m].evidence}`).join(" | ")
     );
   }
 

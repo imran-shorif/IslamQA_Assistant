@@ -14,6 +14,7 @@ import { searchBm25, tokenize, type Bm25Index } from "../pipeline/lib/bm25";
 import type { ChunkRecord } from "../pipeline/lib/chunker";
 import { getPortalsForSelection } from "./madhhabPortals";
 import { createHash } from "node:crypto";
+import { rerankScores, loadReranker, RERANK_MODELS, type RerankModelKey } from "../pipeline/lib/rerank";
 import { embedQuery, getEmbedder, loadDenseIndex, rrfFuse, searchDense, RRF_RHO, type DenseIndex } from "../pipeline/lib/dense";
 
 const INDEX_DIR = path.join(process.cwd(), "pipeline", "data", "index");
@@ -119,6 +120,7 @@ export async function loadCorpusIndex(): Promise<LoadedIndex | null> {
     console.log(`[retrieval] corpus index loaded: ${chunks.length} passages, dense: ${dense ? `${dense.model} (${dense.dim}d)` : "off"}`);
     // Warm the query encoder in the background so the first question does not wait for it
     if (dense) getEmbedder().catch((e) => console.log(`[retrieval] query encoder failed to load: ${e?.message || e}`));
+    if (DEFAULT_RERANK) loadReranker(DEFAULT_RERANK).catch((e) => console.log(`[retrieval] reranker failed to load: ${e?.message || e}`));
   } catch {
     loaded = null;
     console.log("[retrieval] no corpus index found (run: npx tsx pipeline/build-index.ts) — corpus retrieval disabled");
@@ -156,6 +158,8 @@ export interface EvidencePassage {
   score: number;
   bm25?: { score: number; rank: number };
   dense?: { score: number; rank: number };
+  /** Cross-encoder logit, when reranking ran */
+  rerank?: number;
 }
 
 export interface RetrievalResult {
@@ -163,6 +167,8 @@ export interface RetrievalResult {
   queryRewrite: { glossary: string[]; llm: string };
   /** Retrieval mode actually used (hybrid falls back to bm25 when the dense index is missing) */
   mode: RetrievalMode;
+  /** Cross-encoder that reordered the evidence (null: fusion order kept) */
+  reranker?: RerankModelKey | null;
   evidence: EvidencePassage[];
   /** One entry per fatwa, in rank order */
   fatwas: { url: string; title: string; madhhab: string; institution: string; fatwaId: string; originalSourceUrl?: string }[];
@@ -215,7 +221,14 @@ export interface RetrievalOptions {
   topicFilter?: boolean;
   /** Skip the LLM rewrite (offline tests / ablation) */
   noLlm?: boolean;
+  /** Cross-encoder reranker, or null for none (default: RERANK_MODEL env, else "minilm") */
+  rerank?: RerankModelKey | null;
 }
+
+const RERANK_TOP_N = 20; // candidates the cross-encoder reads
+const RERANK_MARGIN = 6; // drop passages whose rerank logit is more than this below the best one
+const envRerank = (process.env.RERANK_MODEL || "minilm").toLowerCase();
+export const DEFAULT_RERANK: RerankModelKey | null = envRerank === "off" ? null : envRerank in RERANK_MODELS ? (envRerank as RerankModelKey) : "minilm";
 
 export interface Candidate {
   docIndex: number;
@@ -283,10 +296,17 @@ export async function retrieveEvidence(
 
   // Topic terms: the English terms from the glossary / LLM rewrite (or the English question itself),
   // without generic ruling words. A passage is evidence only if it covers the topic.
-  const topicSource = glossary.length || llm ? [...glossary, llm].join(" ") : question;
-  const topicTokens =
-    options.topicFilter === false ? [] : [...new Set(tokenize(topicSource))].filter((t) => !GENERIC_TOKENS.has(t) && /^[a-z]/.test(t));
-  const hasTopic = topicTokens.some((t) => (idx.bm25.postings[t]?.length || 0) > 0);
+  // The glossary terms and the LLM keywords are checked as separate topic sets: the LLM often adds
+  // extra words ("at home", "permissibility") that a relevant fatwa need not contain, so a passage
+  // passes when it covers either set.
+  const topicSets = (options.topicFilter === false ? [] : glossary.length || llm ? [glossary.join(" "), llm] : [question])
+    .map((s) => [...new Set(tokenize(s))].filter((t) => !GENERIC_TOKENS.has(t) && /^[a-z]/.test(t)))
+    .filter((s) => s.length > 0);
+  const topicTokens = topicSets.flat();
+  const inCorpus = (t: string) => (idx.bm25.postings[t]?.length || 0) > 0;
+  const liveSets = topicSets.filter((s) => s.some(inCorpus));
+  const hasTopic = liveSets.length > 0;
+  const coversTopic = (chunkTokens: Set<string>) => liveSets.some((s) => topicCoverage(idx, s, chunkTokens) >= MIN_TOPIC_COVERAGE);
 
   // Evidence gate: a candidate must be strong in at least one list (fusion decides the order only).
   const bestBm25 = Math.max(0, ...candidates.map((c) => c.bm25?.score || 0));
@@ -295,20 +315,42 @@ export async function retrieveEvidence(
   const denseMin = hasTopic ? DENSE_MIN_SIM : DENSE_MIN_SIM_NO_TOPIC;
   const denseStrong = (c: Candidate) => !!c.dense && c.dense.score >= denseMin && c.dense.score >= bestDense - DENSE_MARGIN;
 
+  // Topic words were found but none occurs in the corpus: lexical matches can only be on the generic
+  // words, so only a clearly on-topic dense match may count.
+  const topicMissing = topicTokens.length > 0 && !hasTopic;
+  let eligible: (Candidate & { rerank?: number })[] = candidates.filter((h) => {
+    if (topicMissing ? !denseStrong(h) : !bm25Strong(h) && !denseStrong(h)) return false;
+    if (!hasTopic) return true;
+    const c = idx.chunks[h.docIndex];
+    return coversTopic(new Set(tokenize(`${c.title}\n${c.question}\n${c.text}`)));
+  });
+
+  // Cross-encoder reranking of the gated candidates (thesis Fig. 3.1, stage 3)
+  const rerankKey = options.rerank === undefined ? DEFAULT_RERANK : options.rerank;
+  let reranker: RerankModelKey | null = null;
+  if (rerankKey && eligible.length > 1) {
+    const top = eligible.slice(0, RERANK_TOP_N);
+    // The English-only model reads the English rewrite; the multilingual one reads the full q'
+    const englishQuery = glossary.length || llm ? [...glossary, llm].join(" ") : question;
+    const rq = RERANK_MODELS[rerankKey].multilingual ? searchQuery : englishQuery;
+    try {
+      const scores = await rerankScores(rerankKey, rq, top.map((h) => `${idx.chunks[h.docIndex].title}\n${idx.chunks[h.docIndex].text}`));
+      top.forEach((h, i) => (h.rerank = scores[i]));
+      top.sort((a, b) => b.rerank! - a.rerank!);
+      const best = top[0].rerank!;
+      eligible = top.filter((h) => h.rerank! >= best - RERANK_MARGIN);
+      reranker = rerankKey;
+    } catch (e: any) {
+      console.log(`[retrieval] reranker ${rerankKey} failed, keeping fusion order: ${e?.message || e}`);
+    }
+  }
+
   const perFatwa = new Map<string, number>();
   const fatwaOrder: string[] = [];
   const evidence: EvidencePassage[] = [];
   let budget = EVIDENCE_BUDGET_CHARS;
-  // Topic words were found but none occurs in the corpus: lexical matches can only be on the generic
-  // words, so only a clearly on-topic dense match may count.
-  const topicMissing = topicTokens.length > 0 && !hasTopic;
-  for (const h of candidates) {
-    if (topicMissing ? !denseStrong(h) : !bm25Strong(h) && !denseStrong(h)) continue;
+  for (const h of eligible) {
     const c = idx.chunks[h.docIndex];
-    if (hasTopic) {
-      const chunkTokens = new Set(tokenize(`${c.title}\n${c.question}\n${c.text}`));
-      if (topicCoverage(idx, topicTokens, chunkTokens) < MIN_TOPIC_COVERAGE) continue;
-    }
     const key = `${c.source}:${c.fatwaId}`;
     if (!perFatwa.has(key) && fatwaOrder.length >= MAX_FATWAS) continue;
     if ((perFatwa.get(key) || 0) >= MAX_PASSAGES_PER_FATWA) continue;
@@ -316,14 +358,14 @@ export async function retrieveEvidence(
     budget -= c.text.length;
     if (!perFatwa.has(key)) fatwaOrder.push(key);
     perFatwa.set(key, (perFatwa.get(key) || 0) + 1);
-    evidence.push({ label: `E${evidence.length + 1}`, chunk: c, score: h.score, bm25: h.bm25, dense: h.dense });
+    evidence.push({ label: `E${evidence.length + 1}`, chunk: c, score: h.score, bm25: h.bm25, dense: h.dense, rerank: h.rerank });
   }
 
   const fatwas = fatwaOrder.map((key) => {
     const c = evidence.find((e) => `${e.chunk.source}:${e.chunk.fatwaId}` === key)!.chunk;
     return { url: c.url, title: c.title, madhhab: c.madhhab, institution: c.institution, fatwaId: c.fatwaId, originalSourceUrl: c.originalSourceUrl };
   });
-  return { searchQuery, queryRewrite: { glossary, llm }, mode, evidence, fatwas };
+  return { searchQuery, queryRewrite: { glossary, llm }, mode, reranker, evidence, fatwas };
 }
 
 /** Evidence block for the prompt: each passage with its fatwa page URL and metadata. */

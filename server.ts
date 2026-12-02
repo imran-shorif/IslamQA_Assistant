@@ -407,6 +407,7 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
         ? {
             mode: hasEvidence ? "corpus" : "web-search",
             retriever: retrieval.mode,
+            reranker: retrieval.reranker ?? null,
             searchQuery: retrieval.searchQuery,
             queryRewrite: retrieval.queryRewrite,
             evidence: retrieval.evidence.map((e) => ({
@@ -416,6 +417,7 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
               score: Number(e.score.toFixed(4)),
               bm25: e.bm25 && { score: Number(e.bm25.score.toFixed(3)), rank: e.bm25.rank },
               dense: e.dense && { score: Number(e.dense.score.toFixed(4)), rank: e.dense.rank },
+              rerank: e.rerank === undefined ? undefined : Number(e.rerank.toFixed(3)),
             })),
           }
         : { mode: "web-search" },
