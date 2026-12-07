@@ -69,8 +69,9 @@ export const TOPICS: Record<string, string[]> = {
 };
 
 const CONFIG = {
-  fullMadhhabs: ["maliki", "hanbali"],
-  sampledMadhhabs: ["hanafi", "shafii"],
+  // --full shafii,maliki collects those madhhabs in full (no topic sampling)
+  fullMadhhabs: args.includes("--full") ? args[args.indexOf("--full") + 1].split(",") : ["maliki", "hanbali"],
+  sampledMadhhabs: args.includes("--full") ? [] : ["hanafi", "shafii"],
   perTopicPerMadhhab: opt("per-topic", 8),
   maxPages: opt("max", 1100),
   delayMs: opt("delay", 3000),
@@ -147,6 +148,7 @@ async function main() {
   let ok = 0;
   let failed = 0;
   let stoppedReason: string | undefined;
+  let netErrors = 0;
   for (const [i, { entry, topic }] of sample.entries()) {
     if (i > 0) await sleep(CONFIG.delayMs);
     const fetchedAt = new Date().toISOString();
@@ -157,6 +159,7 @@ async function main() {
     };
     try {
       const res = await politeFetch(entry.url);
+      netErrors = 0;
       if (res.status !== 200) {
         await fail(`HTTP ${res.status}`, res.status);
         if (res.status === 403 || res.status === 429) {
@@ -199,6 +202,9 @@ async function main() {
       if (ok % 25 === 0 || i === sample.length - 1) log(`progress: ${i + 1}/${sample.length} (ok ${ok}, failed ${failed})`);
     } catch (err: any) {
       await fail(`network: ${err?.name || err}`);
+      // connection lost: back off 1..10 min instead of racing through the list; give up after 60 in a row
+      if (++netErrors >= 60) { stoppedReason = "60 network errors in a row"; break; }
+      if (netErrors >= 3) await sleep(Math.min(60000 * (netErrors - 2), 600000));
     }
   }
 

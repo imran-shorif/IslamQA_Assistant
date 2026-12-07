@@ -10,7 +10,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { GoogleGenAI } from "@google/genai";
-import { searchBm25, tokenize, type Bm25Index } from "../pipeline/lib/bm25";
+import { tokenize } from "../pipeline/lib/bm25";
+import { CorpusDb, type SearchFilter } from "../pipeline/lib/corpusDb";
 import type { ChunkRecord } from "../pipeline/lib/chunker";
 import { getPortalsForSelection } from "./madhhabPortals";
 import { createHash } from "node:crypto";
@@ -25,6 +26,9 @@ const SELECTION_TO_CORPUS_MADHHAB: Record<string, string> = {
   shafeyi: "shafii",
   maliki: "maliki",
   hanbali: "hanbali",
+  salafi: "salafi",
+  bibidh: "contemporary",
+  shia: "shia",
 };
 
 const GLOSSARY: { match: RegExp; en: string }[] = [
@@ -90,7 +94,9 @@ const GLOSSARY: { match: RegExp; en: string }[] = [
 ];
 
 interface LoadedIndex {
-  bm25: Bm25Index;
+  /** SQLite chunk store + FTS5 BM25 index (pipeline/data/index/corpus.db) */
+  db: CorpusDb;
+  /** Array-like view over db: chunks[i] reads passage i from SQLite */
   chunks: ChunkRecord[];
   /** null when the dense index is missing or stale: retrieval then falls back to BM25 only */
   dense: DenseIndex | null;
@@ -102,22 +108,19 @@ let loaded: LoadedIndex | null | undefined;
 export async function loadCorpusIndex(): Promise<LoadedIndex | null> {
   if (loaded !== undefined) return loaded;
   try {
-    const bm25: Bm25Index = JSON.parse(await readFile(path.join(INDEX_DIR, "bm25.json"), "utf8"));
-    const chunks: ChunkRecord[] = (await readFile(path.join(INDEX_DIR, "chunks.jsonl"), "utf8"))
-      .split("\n")
-      .filter(Boolean)
-      .map((l) => JSON.parse(l));
+    const db = CorpusDb.open(INDEX_DIR);
+    if (!db) throw new Error("corpus.db missing");
+    const chunks = db.chunksView();
     let dense = await loadDenseIndex(INDEX_DIR);
     if (dense) {
       const meta = JSON.parse(await readFile(path.join(INDEX_DIR, "dense.json"), "utf8"));
-      const ids = createHash("sha256").update(chunks.map((c) => c.chunkId).join("\n")).digest("hex");
-      if (dense.count !== chunks.length || meta.chunkIdsSha256 !== ids) {
+      if (dense.count !== db.count || meta.chunkIdsSha256 !== db.meta("chunkIdsSha256")) {
         console.log("[retrieval] dense index is stale (run: npx tsx pipeline/build-dense.ts) — using BM25 only");
         dense = null;
       }
     }
-    loaded = { bm25, chunks, dense };
-    console.log(`[retrieval] corpus index loaded: ${chunks.length} passages, dense: ${dense ? `${dense.model} (${dense.dim}d)` : "off"}`);
+    loaded = { db, chunks, dense };
+    console.log(`[retrieval] corpus index loaded: ${db.count} passages, dense: ${dense ? `${dense.model} (${dense.dim}d)` : "off"}`);
     // Warm the query encoder in the background so the first question does not wait for it
     if (dense) getEmbedder().catch((e) => console.log(`[retrieval] query encoder failed to load: ${e?.message || e}`));
     if (DEFAULT_RERANK) loadReranker(DEFAULT_RERANK).catch((e) => console.log(`[retrieval] reranker failed to load: ${e?.message || e}`));
@@ -189,10 +192,10 @@ function topicCoverage(idx: LoadedIndex, topicTokens: string[], chunkTokens: Set
   let total = 0;
   let hit = 0;
   for (const t of topicTokens) {
-    const df = idx.bm25.postings[t]?.length || 0;
+    const df = idx.db.df(t);
     if (df === 0) continue; // a term no passage contains cannot tell passages apart
 
-    const idf = Math.log(1 + (idx.bm25.docCount - df + 0.5) / (df + 0.5));
+    const idf = Math.log(1 + (idx.db.docCount - df + 0.5) / (df + 0.5));
     total += idf;
     if (chunkTokens.has(t)) hit += idf;
   }
@@ -247,10 +250,12 @@ export async function rankCandidates(
   idx: LoadedIndex,
   searchQuery: string,
   allow: (i: number) => boolean,
-  mode: RetrievalMode
+  mode: RetrievalMode,
+  /** The same restriction as `allow`, applied inside the SQLite BM25 query (omit: whole corpus) */
+  filter: SearchFilter = {}
 ): Promise<{ mode: RetrievalMode; candidates: Candidate[] }> {
   const effective: RetrievalMode = mode !== "bm25" && !idx.dense ? "bm25" : mode;
-  const lexical = effective === "dense" ? [] : searchBm25(idx.bm25, searchQuery, K_LEXICAL, allow);
+  const lexical = effective === "dense" ? [] : idx.db.search(searchQuery, K_LEXICAL, filter);
   const dense = effective === "bm25" ? [] : searchDense(idx.dense!, await embedQuery(searchQuery), K_DENSE, allow);
 
   const info = new Map<number, Candidate>();
@@ -290,7 +295,7 @@ export async function retrieveEvidence(
     const c = idx.chunks[i];
     return allowedDomains.has(c.source) && (!madhhabs || madhhabs.includes(c.madhhab));
   };
-  const { mode, candidates } = await rankCandidates(idx, searchQuery, allow, requestedMode);
+  const { mode, candidates } = await rankCandidates(idx, searchQuery, allow, requestedMode, { sources: [...allowedDomains], madhhabs });
   const empty = { searchQuery, queryRewrite: { glossary, llm }, mode, evidence: [], fatwas: [] };
   if (!candidates.length) return empty;
 
@@ -303,7 +308,7 @@ export async function retrieveEvidence(
     .map((s) => [...new Set(tokenize(s))].filter((t) => !GENERIC_TOKENS.has(t) && /^[a-z]/.test(t)))
     .filter((s) => s.length > 0);
   const topicTokens = topicSets.flat();
-  const inCorpus = (t: string) => (idx.bm25.postings[t]?.length || 0) > 0;
+  const inCorpus = (t: string) => idx.db.df(t) > 0;
   const liveSets = topicSets.filter((s) => s.some(inCorpus));
   const hasTopic = liveSets.length > 0;
   const coversTopic = (chunkTokens: Set<string>) => liveSets.some((s) => topicCoverage(idx, s, chunkTokens) >= MIN_TOPIC_COVERAGE);
