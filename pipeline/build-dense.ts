@@ -9,7 +9,7 @@
  *   dense.f32    float32 vectors, row i = passage i (chunk rowid) (L2-normalized)
  *   dense.json   model, version, dim, count and the chunk-id checksum from the index (to detect a stale index)
  */
-import { appendFile, rename, stat, writeFile } from "node:fs/promises";
+import { appendFile, rename, stat, truncate, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import type { ChunkRecord } from "./lib/chunker";
@@ -33,6 +33,8 @@ async function main() {
   if (existsSync(partial) && existsSync(partialMeta)) {
     const pm = JSON.parse(await (await import("node:fs/promises")).readFile(partialMeta, "utf8"));
     if (pm.chunkIdsSha256 === ids) start = Math.floor((await stat(partial)).size / (DIM * 4));
+    // drop a half-written row left by a hard stop, so later rows stay aligned
+    if (start > 0) await truncate(partial, start * DIM * 4);
   }
   if (start === 0) {
     await writeFile(partial, Buffer.alloc(0));
