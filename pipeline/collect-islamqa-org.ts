@@ -13,6 +13,7 @@
  */
 import { mkdir, readFile, writeFile, appendFile, access } from "node:fs/promises";
 import path from "node:path";
+import { TOPICS, slugHas } from "./lib/topics";
 import {
   parseFatwaPage,
   politeFetch,
@@ -30,43 +31,6 @@ const opt = (name: string, def: number) => {
   return i >= 0 ? Number(args[i + 1]) : def;
 };
 
-export const TOPICS: Record<string, string[]> = {
-  chess: ["chess"],
-  cards: ["playing-cards", "cards"],
-  games: ["video-game", "games", "sports"],
-  music: ["music", "musical-instrument", "nasheed"],
-  fasting: ["fasting", "fast", "ramadan", "suhoor", "iftar"],
-  prayer: ["prayer", "salah", "salat", "namaz"],
-  qada: ["missed-prayer", "qada"],
-  travel: ["traveller", "traveler", "qasr", "travel"],
-  wudu: ["wudu", "ablution", "ghusl", "tayammum"],
-  menstruation: ["menstruation", "menses", "haid", "period", "istihada"],
-  zakat: ["zakat", "zakah", "sadaqa"],
-  fitr: ["fitr", "fitrana"],
-  interest: ["riba", "interest", "mortgage", "insurance"],
-  trade: ["business", "trade", "stock", "shares", "crypto", "bitcoin", "loan"],
-  tattoo: ["tattoo"],
-  marriage: ["nikah", "marriage", "mahr", "wedding"],
-  divorce: ["divorce", "talaq", "khula", "iddah"],
-  hijab: ["hijab", "niqab", "awrah"],
-  pictures: ["photography", "pictures", "images", "drawing", "photo"],
-  food: ["halal-meat", "meat", "gelatin", "alcohol", "food", "slaughter"],
-  smoking: ["smoking", "vape", "cigarette"],
-  medicine: ["inhaler", "injection", "medicine", "vaccine", "surgery"],
-  funeral: ["janazah", "funeral", "burial", "grave"],
-  qurbani: ["qurbani", "udhiyah", "udhiya", "sacrifice"],
-  hajj: ["hajj", "umrah", "ihram"],
-  inheritance: ["inheritance", "will", "estate"],
-  quran: ["quran", "recitation", "mushaf"],
-  dua: ["dua", "istikhara", "dhikr"],
-  tahajjud: ["tahajjud", "witr", "taraweeh", "nafl"],
-  beard: ["beard", "hair", "shaving"],
-  dress: ["gold", "silk", "clothing", "trousers"],
-  animals: ["dog", "cat", "animal"],
-  oaths: ["oath", "vow", "kaffarah", "kaffara"],
-  mosque: ["masjid", "mosque", "jumuah", "jummah", "friday"],
-  laylatulqadr: ["laylatul-qadr", "night-of-power", "qadr"],
-};
 
 const CONFIG = {
   // --full shafii,maliki collects those madhhabs in full (no topic sampling)
@@ -87,7 +51,6 @@ const FAILURES_FILE = path.join(DATA_DIR, "failures.jsonl");
 const exists = (p: string) => access(p).then(() => true, () => false);
 const log = (msg: string) => console.log(`[${new Date().toISOString()}] ${msg}`);
 
-const slugHas = (slug: string, k: string) => new RegExp(`(^|-)${k}(-|$)`).test(slug) || (k.includes("-") && slug.includes(k));
 const topicOf = (slug: string) => Object.entries(TOPICS).find(([, ks]) => ks.some((k) => slugHas(slug, k)))?.[0] || "other";
 
 function selectSample(index: UrlIndexEntry[], done: Set<string>) {

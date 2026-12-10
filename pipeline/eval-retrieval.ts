@@ -4,10 +4,14 @@
  *
  *   npx tsx pipeline/eval-retrieval.ts [--llm]
  *
- * Silver labels: a passage counts as relevant when its fatwa's collection topic (manifest.jsonl,
- * assigned from the URL slug) equals the query's topic. Slug topics are incomplete (a relevant fatwa
- * with an unusual slug counts as "not relevant"), so absolute numbers are a lower bound; the
- * comparison between modes is what matters here.
+ * Silver labels (full multi-portal corpus): a fatwa is relevant when the query's topic keywords
+ * (lib/topics.ts, the same lists used to sample the pilot) occur in its English title or URL slug.
+ * Only English fatwas can be judged this way, so the lists are scored as "condensed lists"
+ * (Sakai 2007): unjudged fatwas (Urdu, Arabic and other non-English records) are removed from the
+ * ranking before P@5 / MRR@10 / evidence precision are computed, and the share of judged fatwas in
+ * each top 10 is reported. Keyword topics are incomplete (a relevant fatwa with an unusual title
+ * counts as "not relevant"), so absolute numbers are a lower bound; the comparison between modes is
+ * what matters here.
  *
  * Metrics per mode, over Bengali / Banglish queries (LLM rewrite off unless --llm):
  *   P@5, MRR@10 (fatwa level, ranking before the evidence gate)
@@ -19,6 +23,14 @@ import { GoogleGenAI } from "@google/genai";
 import "dotenv/config";
 import { loadCorpusIndex, rankCandidates, retrieveEvidence, glossaryTerms, type RetrievalMode } from "../server/retrieval";
 import { rerankScores, RERANK_MODELS, type RerankModelKey } from "./lib/rerank";
+import { topicsOf } from "./lib/topics";
+import type { ChunkRecord } from "./lib/chunker";
+
+/** English records can be labelled from their title/slug; others stay unjudged. */
+const ENGLISH_SOURCES = new Set(["islamqa.org", "shafifiqh.org", "malikimadhab.org"]);
+const isEnglish = (c: ChunkRecord) => ENGLISH_SOURCES.has(c.source) || /^en-/.test(c.fatwaId);
+const fatwaKey = (c: { url: string }) => c.url;
+const labelOf = (c: ChunkRecord) => topicsOf(`${c.title} ${decodeURIComponent(c.url).split("/").filter(Boolean).pop() || ""}`);
 
 const QUERIES: { q: string; topic: string | string[] }[] = [
   { q: "দাবা খেলা কি হালাল না হারাম?", topic: "chess" },
@@ -70,17 +82,12 @@ async function main() {
   const idx = await loadCorpusIndex();
   if (!idx) throw new Error("index missing");
   if (!idx.dense) throw new Error("dense index missing or stale: run pipeline/build-dense.ts");
-  const topicByFatwa = new Map<string, string>();
-  for (const l of (await readFile(path.join(process.cwd(), "pipeline", "data", "islamqa.org", "manifest.jsonl"), "utf8")).split("\n").filter(Boolean)) {
-    const m = JSON.parse(l);
-    topicByFatwa.set(m.fatwaId, m.topic);
-  }
   const ai = useLlm ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : ({} as GoogleGenAI);
   const all = () => true;
 
   const rows: any[] = [];
-  const totals: Record<string, { p5: number; mrr: number; evOn: number; evAll: number; answered: number }> = {};
-  for (const mode of MODES) totals[mode] = { p5: 0, mrr: 0, evOn: 0, evAll: 0, answered: 0 };
+  const totals: Record<string, { p5: number; mrr: number; evOn: number; evAll: number; answered: number; judged: number }> = {};
+  for (const mode of MODES) totals[mode] = { p5: 0, mrr: 0, evOn: 0, evAll: 0, answered: 0, judged: 0 };
 
   for (const { q, topic } of QUERIES) {
     const gloss = glossaryTerms(q);
@@ -96,27 +103,31 @@ async function main() {
         candidates = top.map((c, i) => ({ ...c, score: s[i] })).sort((a, b) => b.score - a.score);
       }
       // fatwa-level ranking: first occurrence of each fatwa
+      // then the condensed (judged-only) list
       const seen = new Set<string>();
-      const fatwaRank: string[] = [];
+      const fatwaRank: ChunkRecord[] = [];
       for (const c of candidates) {
-        const id = idx.chunks[c.docIndex].fatwaId;
-        if (!seen.has(id)) (seen.add(id), fatwaRank.push(id));
+        const ch = idx.chunks[c.docIndex];
+        if (!seen.has(fatwaKey(ch))) (seen.add(fatwaKey(ch)), fatwaRank.push(ch));
       }
       const topics = ([] as string[]).concat(topic);
-      const rel = (id: string) => topics.includes(topicByFatwa.get(id) || "");
-      const p5 = fatwaRank.slice(0, 5).filter(rel).length / 5;
-      const first = fatwaRank.slice(0, 10).findIndex(rel);
+      const rel = (c: ChunkRecord) => labelOf(c).some((t) => topics.includes(t));
+      const judged = fatwaRank.filter(isEnglish);
+      totals[mode].judged += fatwaRank.slice(0, 10).filter(isEnglish).length / Math.max(1, Math.min(10, fatwaRank.length));
+      const p5 = judged.slice(0, 5).filter(rel).length / 5;
+      const first = judged.slice(0, 10).findIndex(rel);
       const mrr = first >= 0 ? 1 / (first + 1) : 0;
 
       const r = await retrieveEvidence(ai, q, ["all"], { mode: cfg.mode, rerank: cfg.rerank, noLlm: !useLlm });
-      const ev = r?.fatwas || [];
-      const evOn = ev.filter((f) => rel(f.fatwaId)).length;
+      const evAll = (r?.fatwas || []).map((f) => ({ ...f, source: new URL(f.url).hostname.replace(/^www\./, "") }) as unknown as ChunkRecord);
+      const ev = evAll.filter(isEnglish);
+      const evOn = ev.filter(rel).length;
       totals[mode].p5 += p5;
       totals[mode].mrr += mrr;
       totals[mode].evOn += evOn;
       totals[mode].evAll += ev.length;
       totals[mode].answered += ev.length > 0 ? 1 : 0;
-      row[mode] = { p5, mrr: Number(mrr.toFixed(3)), evidence: `${evOn}/${ev.length}`, top: ev.slice(0, 3).map((f) => f.title.slice(0, 50)) };
+      row[mode] = { p5, mrr: Number(mrr.toFixed(3)), evidence: `${evOn}/${ev.length}`, top: evAll.slice(0, 3).map((f) => `${f.source}: ${f.title.slice(0, 50)}`) };
     }
     rows.push(row);
     console.log(
@@ -134,10 +145,11 @@ async function main() {
         "MRR@10": Number((totals[m].mrr / n).toFixed(3)),
         evidencePrecision: Number((totals[m].evOn / Math.max(1, totals[m].evAll)).toFixed(3)),
         answered: `${totals[m].answered}/${n}`,
+        judgedTop10: Number((totals[m].judged / n).toFixed(3)),
       },
     ])
   );
-  console.log("\nSummary (silver labels from slug topics; LLM rewrite " + (useLlm ? "on" : "off") + "):");
+  console.log("\nSummary (silver labels from title/slug topics, condensed judged-only lists; LLM rewrite " + (useLlm ? "on" : "off") + "):");
   console.table(summary);
   const out = path.join(process.cwd(), "pipeline", "data", "index", `eval-retrieval-${useLlm ? "llm" : "nollm"}.json`);
   await writeFile(out, JSON.stringify({ at: new Date().toISOString(), useLlm, summary, rows }, null, 2), "utf8");

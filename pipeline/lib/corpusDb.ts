@@ -13,7 +13,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tokenize } from "./bm25";
 import type { ChunkRecord } from "./chunker";
 
@@ -45,7 +45,7 @@ export class CorpusDb {
   private getStmt;
   private dfStmt;
 
-  constructor(dir: string) {
+  constructor(private dir: string) {
     this.db = new DatabaseSync(path.join(dir, CORPUS_DB_FILE), { readOnly: true });
     this.db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS temp.fts_v USING fts5vocab(main, 'fts', 'row')");
     // count(*) would scan the whole 2 GB chunk table; the builder records the count in meta
@@ -57,6 +57,41 @@ export class CorpusDb {
 
   static open(dir: string): CorpusDb | null {
     return existsSync(path.join(dir, CORPUS_DB_FILE)) ? new CorpusDb(dir) : null;
+  }
+
+  private labels?: { sources: string[]; madhhabs: string[]; source: Uint8Array; madhhab: Uint8Array };
+
+  /**
+   * Per-passage source and madhhab as small integer arrays, for filters that run over every passage
+   * (dense search). Reading them from SQLite means one scan of the 2 GB chunk table, so the result is
+   * cached next to the database in chunk-labels.json (rebuilt when the index changes).
+   */
+  passageLabels() {
+    if (this.labels) return this.labels;
+    const file = path.join(this.dir, "chunk-labels.json");
+    const ids = this.meta("chunkIdsSha256");
+    if (existsSync(file)) {
+      const j = JSON.parse(readFileSync(file, "utf8"));
+      if (j.chunkIdsSha256 === ids && j.count === this.count)
+        return (this.labels = { sources: j.sources, madhhabs: j.madhhabs, source: Uint8Array.from(Buffer.from(j.source, "base64")), madhhab: Uint8Array.from(Buffer.from(j.madhhab, "base64")) });
+    }
+    const sources: string[] = [], madhhabs: string[] = [];
+    const source = new Uint8Array(this.count), madhhab = new Uint8Array(this.count);
+    const code = (list: string[], v: string) => (list.includes(v) ? list.indexOf(v) : list.push(v) - 1);
+    for (const r of this.db.prepare("SELECT rowid AS i, source, madhhab FROM chunk").iterate() as Iterable<any>) {
+      source[r.i] = code(sources, r.source);
+      madhhab[r.i] = code(madhhabs, r.madhhab);
+    }
+    writeFileSync(file, JSON.stringify({ chunkIdsSha256: ids, count: this.count, sources, madhhabs, source: Buffer.from(source).toString("base64"), madhhab: Buffer.from(madhhab).toString("base64") }));
+    return (this.labels = { sources, madhhabs, source, madhhab });
+  }
+
+  /** Fast per-passage predicate for the same restriction search() applies in SQL */
+  allowFn(filter: SearchFilter): (i: number) => boolean {
+    const L = this.passageLabels();
+    const okS = new Uint8Array(L.sources.length).map((_, k) => (!filter.sources || filter.sources.includes(L.sources[k]) ? 1 : 0));
+    const okM = new Uint8Array(L.madhhabs.length).map((_, k) => (!filter.madhhabs || filter.madhhabs.includes(L.madhhabs[k]) ? 1 : 0));
+    return (i) => okS[L.source[i]] === 1 && okM[L.madhhab[i]] === 1;
   }
 
   meta(key: string): string | undefined {

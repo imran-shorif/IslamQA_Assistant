@@ -111,6 +111,7 @@ export async function loadCorpusIndex(): Promise<LoadedIndex | null> {
     const db = CorpusDb.open(INDEX_DIR);
     if (!db) throw new Error("corpus.db missing");
     const chunks = db.chunksView();
+    db.passageLabels(); // load (or on first run build) the per-passage filter labels up front
     let dense = await loadDenseIndex(INDEX_DIR);
     if (dense) {
       const meta = JSON.parse(await readFile(path.join(INDEX_DIR, "dense.json"), "utf8"));
@@ -291,11 +292,9 @@ export async function retrieveEvidence(
   const llm = options.noLlm || isPlainEnglish(question) ? "" : await llmKeywords(ai, question);
   const searchQuery = [question, ...glossary, llm].filter(Boolean).join(" ");
 
-  const allow = (i: number) => {
-    const c = idx.chunks[i];
-    return allowedDomains.has(c.source) && (!madhhabs || madhhabs.includes(c.madhhab));
-  };
-  const { mode, candidates } = await rankCandidates(idx, searchQuery, allow, requestedMode, { sources: [...allowedDomains], madhhabs });
+  const filter = { sources: [...allowedDomains], madhhabs };
+  const allow = idx.db.allowFn(filter);
+  const { mode, candidates } = await rankCandidates(idx, searchQuery, allow, requestedMode, filter);
   const empty = { searchQuery, queryRewrite: { glossary, llm }, mode, evidence: [], fatwas: [] };
   if (!candidates.length) return empty;
 
