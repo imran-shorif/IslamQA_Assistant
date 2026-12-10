@@ -1,0 +1,116 @@
+{
+  "description": "Search Fatwa evaluation taxonomy: 10 first-level categories following the order of the classical fiqh manuals (taharah, salah, zakah, sawm, hajj, then nikah, mu'amalat), with creed added first and a category for contemporary issues added last. Each category has 5 Bengali test questions for the user survey and the expert assessment. 'topics' links each category to the keyword topics in pipeline/lib/topics.ts used for silver labels.",
+  "source": "Chapter order of al-Hidayah (al-Marghinani) and Radd al-Muhtar (Ibn Abidin); al-Ghazali's division of the religious sciences into acts of worship, customs, things leading to ruin and things leading to salvation (Ihya' 'Ulum al-Din). Still to be confirmed by the supervisor or an Islamic scholar.",
+  "categories": [
+    {
+      "id": "aqidah", "en": "Creed and belief", "bn": "আকিদা ও ঈমান", "ar": "العقيدة",
+      "topics": ["aqidah"],
+      "questions": [
+        "তাবিজ ব্যবহার করা কি শিরক?",
+        "মাজারে গিয়ে দোয়া চাওয়া কি জায়েজ?",
+        "জ্যোতিষী বা রাশিফলে বিশ্বাস করার হুকুম কী?",
+        "অসিলা দিয়ে দোয়া করা কি জায়েজ?",
+        "কবর আযাব কি সত্য?"
+      ]
+    },
+    {
+      "id": "taharah", "en": "Purification", "bn": "পবিত্রতা (তাহারাত)", "ar": "الطهارة",
+      "topics": ["wudu", "menstruation"],
+      "questions": [
+        "ওযু ভেঙে যাওয়ার কারণ কী?",
+        "ফরজ গোসলের নিয়ম কী?",
+        "মোজার উপর মাসাহ করা যাবে?",
+        "মাসিক অবস্থায় কুরআন পড়া যাবে?",
+        "পানি না পেলে তায়াম্মুম কীভাবে করব?"
+      ]
+    },
+    {
+      "id": "salah", "en": "Prayer", "bn": "নামাজ", "ar": "الصلاة",
+      "topics": ["prayer", "qada", "travel", "tahajjud", "mosque", "funeral"],
+      "questions": [
+        "সফরে নামাজ কসর করার নিয়ম কী?",
+        "কাজা নামাজ কীভাবে আদায় করব?",
+        "বিতর নামাজ কত রাকাত?",
+        "জানাযার নামাজের নিয়ম কী?",
+        "জুমার নামাজ মিস করলে কী করতে হবে?"
+      ]
+    },
+    {
+      "id": "zakah", "en": "Zakah and charity", "bn": "যাকাত ও সদকা", "ar": "الزكاة",
+      "topics": ["zakat", "fitr"],
+      "questions": [
+        "সোনার উপর যাকাত কখন ফরজ হয়?",
+        "ব্যবহারের গহনায় যাকাত দিতে হবে?",
+        "আত্মীয়কে যাকাত দেওয়া যাবে?",
+        "সদকাতুল ফিতর কার উপর ওয়াজিব?",
+        "ব্যবসার মালের যাকাত কীভাবে হিসাব করব?"
+      ]
+    },
+    {
+      "id": "sawm", "en": "Fasting", "bn": "রোজা", "ar": "الصوم",
+      "topics": ["fasting", "laylatulqadr"],
+      "questions": [
+        "রোজা রেখে ইনহেলার ব্যবহার করলে কি রোজা ভেঙে যায়?",
+        "রোজা অবস্থায় ইনজেকশন নেওয়া যাবে?",
+        "ভুলে খেয়ে ফেললে রোজা কি ভাঙে?",
+        "রোজার কাফফারা কখন ওয়াজিব হয়?",
+        "অসুস্থ ব্যক্তি রোজা না রাখলে কী করবে?"
+      ]
+    },
+    {
+      "id": "hajj", "en": "Hajj, umrah and sacrifice", "bn": "হজ, উমরা ও কুরবানি", "ar": "الحج والأضحية",
+      "topics": ["hajj", "qurbani"],
+      "questions": [
+        "ইহরাম অবস্থায় কী কী নিষেধ?",
+        "কুরবানির পশুর বয়স কত হতে হবে?",
+        "কুরবানি কার উপর ওয়াজিব?",
+        "মহিলারা মাহরাম ছাড়া হজে যেতে পারবে?",
+        "উমরার ধাপগুলো কী কী?"
+      ]
+    },
+    {
+      "id": "family", "en": "Marriage, divorce and inheritance", "bn": "বিবাহ, তালাক ও উত্তরাধিকার", "ar": "النكاح والطلاق والميراث",
+      "topics": ["marriage", "divorce", "inheritance"],
+      "questions": [
+        "বিয়েতে মোহর কত হওয়া উচিত?",
+        "তিন তালাক একসাথে দিলে কী হয়?",
+        "খোলা তালাকের নিয়ম কী?",
+        "তালাকের পর ইদ্দত কত দিন?",
+        "মিরাস বা উত্তরাধিকার সম্পত্তি কীভাবে ভাগ হবে?"
+      ]
+    },
+    {
+      "id": "muamalat", "en": "Trade and finance", "bn": "লেনদেন ও অর্থনীতি", "ar": "المعاملات",
+      "topics": ["interest", "trade"],
+      "questions": [
+        "ব্যাংকের সুদ নেওয়া কি জায়েজ?",
+        "বাড়ি কেনার জন্য মর্টগেজ নেওয়া যাবে?",
+        "শেয়ার বাজারে বিনিয়োগ কি হালাল?",
+        "বীমা বা ইন্স্যুরেন্স করা কি জায়েজ?",
+        "ক্রিপ্টোকারেন্সি কেনাবেচা কি হালাল?"
+      ]
+    },
+    {
+      "id": "lifestyle", "en": "Food, dress and conduct", "bn": "খাদ্য, পোশাক ও আচরণ", "ar": "الحظر والإباحة",
+      "topics": ["food", "dress", "hijab", "beard", "tattoo", "smoking", "music", "pictures", "animals", "chess", "games", "oaths"],
+      "questions": [
+        "জেলাটিন যুক্ত খাবার খাওয়া যাবে?",
+        "পুরুষের জন্য সোনার আংটি পরা কি হারাম?",
+        "মেয়েদের হিজাব ও নিকাব পরা কি ফরজ?",
+        "গান শোনা ও বাদ্যযন্ত্র বাজানো কি জায়েজ?",
+        "কসম ভাঙলে কাফফারা কী?"
+      ]
+    },
+    {
+      "id": "contemporary", "en": "Contemporary issues", "bn": "সমকালীন মাসআলা", "ar": "النوازل المعاصرة",
+      "topics": ["medicine", "pictures", "trade"],
+      "questions": [
+        "রক্তদান করা কি জায়েজ?",
+        "অঙ্গদান বা অঙ্গ প্রতিস্থাপন কি জায়েজ?",
+        "মোবাইলে কুরআন ওযু ছাড়া স্পর্শ করা যাবে?",
+        "অনলাইনে বিয়ে কি শুদ্ধ হয়?",
+        "টেস্টটিউব বেবি নেওয়া কি জায়েজ?"
+      ]
+    }
+  ]
+}

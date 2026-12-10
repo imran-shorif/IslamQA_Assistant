@@ -34,7 +34,8 @@ export const TOPICS: Record<string, string[]> = {
   animals: ["dog", "cat", "animal"],
   oaths: ["oath", "vow", "kaffarah", "kaffara"],
   mosque: ["masjid", "mosque", "jumuah", "jummah", "friday"],
-  laylatulqadr: ["laylatul-qadr", "night-of-power", "qadr"],
+  aqidah: ["aqeedah", "aqidah", "creed", "shirk", "tawheed", "taweez", "amulet", "astrology"],
+  laylatulqadr:["laylatul-qadr", "night-of-power", "qadr"],
 };
 
 export const slugHas = (slug: string, k: string) => new RegExp(`(^|-)${k}(-|$)`).test(slug) || (k.includes("-") && slug.includes(k));
