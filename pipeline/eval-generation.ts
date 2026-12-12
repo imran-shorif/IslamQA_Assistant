@@ -55,7 +55,8 @@ const SYSTEM = `You are Search Fatwa, an assistant that answers Islamic question
 const EVIDENCE_RULES = `EVIDENCE RULES:
 - Base the ruling and every factual claim ONLY on the evidence passages above. Do not add rulings, Hadith attributions, book names or numbers that are not in the passages.
 - Cite each claim with a markdown link to the exact fatwa URL of the passage it comes from. Use only the URLs given above.
-- If the evidence does not answer the question or part of it, say so plainly instead of guessing.`;
+- If the evidence does not answer the question or part of it, say so plainly instead of guessing.
+- If the question asks for something specific (a date, an amount, a price, a named scholar's statement, a local event) and no passage states it, the answer is that it was not found: say so in the first sentence and give no ruling. You may add one short line pointing to related fatwas by link, clearly marked as related, but do not explain their rulings.`;
 
 function genPrompt(q: string, r: RetrievalResult | null): string {
   if (!r) return `Question: "${q}"\nAnswer in Bengali with the ruling, its evidence and conditions. Cite the exact fatwa web pages you rely on as markdown links. If you do not know, say so.`;

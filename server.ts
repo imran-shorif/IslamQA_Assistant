@@ -202,7 +202,8 @@ EVIDENCE RULES (these override any conflicting instruction above):
 - Cite each claim with a markdown link to the exact fatwa URL of the passage it comes from, e.g. [Shariahboard fatwa](https://islamqa.org/hanafi/...). Use only the URLs given above.
 - Present each school's position from the fatwas of that school (the madhhab is shown on each passage). If a selected school has no passage above, say plainly that no fatwa from that school was found in the corpus for this question — do not fill it in from memory.
 - Translate faithfully into the answer language, keeping every condition and qualification of the original.
-- If the evidence does not answer part of the question, say so instead of guessing.`
+- If the evidence does not answer part of the question, say so instead of guessing.
+- If the question asks for something specific (a date, an amount, a price, a named scholar's statement, a local event) and no passage states it, the answer is that it was not found: say so in the first sentence and give no ruling. You may add one short line pointing to related fatwas by link, clearly marked as related, but do not explain their rulings.`
       : "";
 
     const userPrompt = `User Islamic Question:

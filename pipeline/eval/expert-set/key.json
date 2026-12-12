@@ -1,0 +1,252 @@
+{
+ "aqidah-1": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "aqidah-2": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 2
+ },
+ "aqidah-3": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "aqidah-4": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "aqidah-5": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "taharah-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "taharah-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 7
+ },
+ "taharah-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 7
+ },
+ "taharah-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "taharah-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 7
+ },
+ "salah-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "salah-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "salah-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "salah-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 7
+ },
+ "salah-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "zakah-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "zakah-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "zakah-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "zakah-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "zakah-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "sawm-1": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "sawm-2": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "sawm-3": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "sawm-4": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "sawm-5": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "hajj-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "hajj-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "hajj-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "hajj-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 7
+ },
+ "hajj-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "family-1": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "family-2": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "family-3": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "family-4": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "family-5": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "muamalat-1": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "muamalat-2": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "muamalat-3": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "muamalat-4": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 7
+ },
+ "muamalat-5": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "lifestyle-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 7
+ },
+ "lifestyle-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 5
+ },
+ "lifestyle-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 7
+ },
+ "lifestyle-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "lifestyle-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "contemporary-1": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 5
+ },
+ "contemporary-2": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 7
+ },
+ "contemporary-3": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ },
+ "contemporary-4": {
+  "A": "llm-only",
+  "B": "full",
+  "evidence": 6
+ },
+ "contemporary-5": {
+  "A": "full",
+  "B": "llm-only",
+  "evidence": 6
+ }
+}
