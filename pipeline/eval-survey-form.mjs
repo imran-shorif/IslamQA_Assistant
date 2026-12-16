@@ -38,7 +38,7 @@ function buildForm() {
   const NAV = FormApp.PageNavigationType;
   const form = FormApp.create('Search Fatwa: ফতোয়া অনুসন্ধান সহায়কের মূল্যায়ন');
   form.setDescription('আসসালামু আলাইকুম। এটি একটি স্নাতক থিসিসের জরিপ। Search Fatwa বিশ্বস্ত ফতোয়ার ওয়েবসাইট থেকে তথ্য খুঁজে বাংলায় উত্তর দেয়, সাথে মূল ফতোয়ার লিংক দেয়। আপনি ৫টি প্রশ্নের উত্তর পড়বেন এবং মতামত দেবেন। সময় লাগবে প্রায় ২০ মিনিট।\\n\\n• অংশ নিতে বয়স কমপক্ষে ১৮ হতে হবে।\\n• নাম, ফোন নম্বর বা ইমেইল নেওয়া হবে না।\\n• উত্তরগুলো শুধু গবেষণার কাজে, সম্মিলিতভাবে ব্যবহার করা হবে।\\n• জমা দেওয়ার আগে যেকোনো সময় ছেড়ে যেতে পারেন।\\n• এখানে দেখানো উত্তর কোনো মুফতির ফতোয়ার বিকল্প নয়।')
-    .setProgressBar(true).setCollectEmail(false).setAllowResponseEdits(false)
+    .setProgressBar(false).setCollectEmail(false).setAllowResponseEdits(false)
     .setConfirmationMessage('জাযাকাল্লাহু খাইরান। আপনার মতামত জমা হয়েছে।');
   const consent = form.addMultipleChoiceItem().setTitle('আমার বয়স ১৮ বা বেশি। আমি উপরের তথ্য পড়েছি এবং স্বেচ্ছায় অংশ নিতে সম্মত।').setRequired(true);
 
