@@ -42,7 +42,14 @@ function genPrompt(q: string, r: RetrievalResult | null): string {
 }
 
 const LINK = /\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g;
-const norm = (u: string) => decodeURI(u).replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
+const safeDecode = (u: string) => {
+  try {
+    return decodeURI(u);
+  } catch {
+    return u; // a link the model invented may be malformed
+  }
+};
+const norm = (u: string) => safeDecode(u).replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
 const citeCheck = (answer: string, allowed: Set<string>) => answer.replace(LINK, (all, label, url) => (allowed.has(norm(url)) ? all : label));
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -62,6 +69,30 @@ async function call(ai: GoogleGenAI, contents: string): Promise<string> {
     }
   }
   throw new Error("Gemini call failed 8 times");
+}
+
+/**
+ * Puts both systems' citations in one plain format: "[n]" in the text and a numbered source list below.
+ * The full pipeline cites as [E3] or as markdown links and the LLM as markdown links; left as they are,
+ * the style alone would tell the rater which system wrote the answer, and a bare [E3] cannot be opened.
+ */
+function present(answer: string, r: RetrievalResult | null): string {
+  const sources: string[] = [];
+  const cite = (url: string) => {
+    let i = sources.findIndex((u) => norm(u) === norm(url));
+    if (i < 0) i = sources.push(url) - 1;
+    return `[${i + 1}]`;
+  };
+  let t = answer.replace(LINK, (_all, label, url) => (/^\s*E\d+\s*$/.test(label) ? cite(url) : `${label} ${cite(url)}`));
+  if (r) {
+    const byLabel = new Map(r.evidence.map((e) => [e.label, e.chunk.url]));
+    const one = (l: string) => (byLabel.has(l) ? cite(byLabel.get(l)!) : "");
+    t = t
+      .replace(/\[+\s*(E\d+(?:\s*[,|]\s*E\d+)*)\s*\]+/g, (_all, g: string) => g.split(/[,|]/).map((l) => one(l.trim())).join(""))
+      .replace(/\bE\d+\b/g, (l) => one(l));
+  }
+  t = t.replace(/\(((?:\[\d+\][,;\s]*)+)\)/g, "$1").replace(/\*\*/g, "").replace(/^#{1,6}\s+/gm, "").replace(/^(\s*)[*-]\s+/gm, "$1• ").replace(/^\s*(---+|\*\*\*+)\s*$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+  return `${t}\n\nউৎস:\n${sources.length ? sources.map((u, i) => `[${i + 1}] ${u}`).join("\n") : "(কোনো লিংক দেওয়া হয়নি)"}`;
 }
 
 /** Deterministic coin flip per question (FNV-1a hash), so the A/B order is stable across runs. */
@@ -86,6 +117,7 @@ async function main() {
 
   const md: string[] = ["# Search Fatwa — বিশেষজ্ঞ মূল্যায়ন পত্র", "", "প্রতিটি প্রশ্নের দুটি উত্তর (A ও B) দেওয়া আছে। কোন উত্তর কোন পদ্ধতিতে তৈরি তা জানানো হয়নি। রেটিং নির্দেশিকা: pipeline/eval/instruments.md (C1–C6)।", ""];
   const csv: string[] = [["id", "category", "question", "answer_A", "answer_B"].map(csvCell).join(",")];
+  const rows: { id: string; category: string; question: string; A: string; B: string; full: string }[] = [];
   const key: Record<string, { A: string; B: string; evidence: number }> = {};
 
   for (const [i, { id, cat, q }] of items.entries()) {
@@ -103,12 +135,13 @@ async function main() {
         await save();
       }
     }
-    const full = citeCheck(cache[`full|${q}`], new Set(r.evidence.map((e: any) => norm(e.url))));
-    const llm = cache[`llm-only|${q}`] as string;
+    const full = present(citeCheck(cache[`full|${q}`], new Set(r.evidence.map((e) => norm(e.chunk.url)))), r);
+    const llm = present(cache[`llm-only|${q}`], null);
     const aIsFull = flip(id);
     const [A, B] = aIsFull ? [full, llm] : [llm, full];
     key[id] = { A: aIsFull ? "full" : "llm-only", B: aIsFull ? "llm-only" : "full", evidence: r.evidence.length };
     md.push(`## ${id} · ${cat.bn}`, "", `**প্রশ্ন:** ${q}`, "", "### উত্তর A", "", A.trim(), "", "### উত্তর B", "", B.trim(), "", "---", "");
+    rows.push({ id, category: cat.bn, question: q, A, B, full });
     csv.push([id, cat.bn, q, A.trim(), B.trim()].map(csvCell).join(","));
   }
 
@@ -116,6 +149,8 @@ async function main() {
   await writeFile(path.join(OUT, "expert-sheet.md"), md.join("\n"));
   await writeFile(path.join(OUT, "expert-sheet.csv"), "﻿" + csv.join("\n"));
   await writeFile(path.join(OUT, "key.json"), JSON.stringify(key, null, 1));
+  // For building the rating sheets and the survey form; `full` reveals the key, so it stays out of git.
+  await writeFile(path.join(ROOT, "data", "index", "expert-set.json"), JSON.stringify(rows, null, 1));
   const noEv = Object.values(key).filter((k) => !k.evidence).length;
   console.log(`done: ${items.length} questions, ${noEv} without evidence; A=full in ${Object.values(key).filter((k) => k.A === "full").length}`);
 }
