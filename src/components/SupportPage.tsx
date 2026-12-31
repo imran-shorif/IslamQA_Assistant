@@ -1,17 +1,7 @@
 import React, { useState } from "react";
-import {
-  Heart,
-  Copy,
-  Check,
-  ArrowLeft,
-  Smartphone,
-  ShieldCheck,
-  Sparkles,
-  Code2,
-  Users,
-  Gift,
-} from "lucide-react";
+import { Copy, Check } from "lucide-react";
 import { translations, Language } from "../data/translations";
+import { PageHeader } from "./PageHeader";
 
 interface SupportPageProps {
   onBackToHome: () => void;
@@ -40,224 +30,75 @@ export const SupportPage: React.FC<SupportPageProps> = ({ onBackToHome, language
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-8 animate-in fade-in duration-300">
-      {/* Back to Home Button */}
-      <button
-        onClick={onBackToHome}
-        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-stone-900 hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-800 text-xs sm:text-sm font-medium transition-all mb-6 cursor-pointer shadow-xs active:scale-98"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>{t.aboutBackBtn}</span>
-      </button>
+    <div className="space-y-12 sm:space-y-16">
+      <PageHeader
+        title={`${t.supportHeroTitle1} ${t.supportHeroTitleHighlight}`}
+        description={t.supportHeroDesc}
+        backLabel={t.aboutBackBtn}
+        onBack={onBackToHome}
+      />
 
-      {/* Main Support Header */}
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-pink-500/10 dark:bg-pink-500/20 text-pink-700 dark:text-pink-300 border border-pink-500/30 text-xs font-semibold mb-3">
-          <Heart className="w-3.5 h-3.5 fill-pink-500 text-pink-500" />
-          <span>{t.supportBadge}</span>
-        </div>
+      <section className="grid lg:grid-cols-2 rounded-2xl border border-sage-200 dark:border-sage-750 bg-white dark:bg-sage-900 overflow-hidden">
+        <div className="p-6 sm:p-9">
+          <h2 className="text-xl font-semibold">bKash (বিকাশ)</h2>
+          <p className="text-[15px] text-sage-500 dark:text-sage-400">Send Money, Personal</p>
 
-        <h1 className="text-2xl sm:text-4xl font-extrabold text-stone-900 dark:text-white tracking-tight leading-snug">
-          {t.supportHeroTitle1} <br className="hidden sm:inline" />
-          <span className="text-blue-600 dark:text-blue-400">{t.supportHeroTitleHighlight}</span>
-        </h1>
+          <p className="mt-7 text-[15px] text-sage-600 dark:text-sage-300">{t.supportBkashNumberLabel}</p>
+          <p dir="ltr" className="mt-1 text-2xl sm:text-3xl font-semibold tabular-nums rtl:text-right">
+            {bkashNumber}
+          </p>
+          <button
+            onClick={handleCopyNumber}
+            className="mt-4 inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-[#D1106A] hover:bg-[#b00d59] text-white font-semibold transition-colors"
+          >
+            {copiedNumber ? <Check className="w-[18px] h-[18px]" /> : <Copy className="w-[18px] h-[18px]" />}
+            {copiedNumber ? t.supportNumberCopied : t.supportCopyNumberBtn}
+          </button>
 
-        <p className="mt-3 text-sm sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed max-w-xl mx-auto">
-          {t.supportHeroDesc}
-        </p>
-      </div>
-
-      {/* Primary Donation Card */}
-      <div className="bg-white dark:bg-stone-900 border-2 border-pink-200 dark:border-pink-900/60 rounded-3xl p-5 sm:p-8 shadow-sm mb-8 relative overflow-hidden">
-        {/* Subtle decorative glow */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-40 h-40 bg-pink-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-40 h-40 bg-blue-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        {/* bKash Header Badge */}
-        <div className="flex items-center justify-between gap-3 mb-6 pb-4 border-b border-stone-100 dark:border-stone-800">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#E2136E] text-white flex items-center justify-center font-bold text-lg shadow-sm">
-              <Smartphone className="w-6 h-6" />
-            </div>
+          <div className="mt-8 pt-5 border-t border-sage-200 dark:border-sage-800 flex items-end justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base sm:text-lg text-stone-900 dark:text-white">
-                  bKash (বিকাশ)
-                </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#E2136E]/10 text-[#E2136E] dark:text-pink-300 border border-[#E2136E]/20">
-                  Personal
-                </span>
-              </div>
-              <p className="text-xs text-stone-500 dark:text-stone-400">
-                সেন্ড মানি (Send Money - পার্সোনাল অ্যাকাউন্ট)
-              </p>
+              <p className="text-[15px] text-sage-600 dark:text-sage-300">{t.supportRefLabel}</p>
+              <p className="text-lg font-semibold" dir="ltr">{reference}</p>
             </div>
-          </div>
-
-          <span className="hidden sm:inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full font-medium border border-emerald-200 dark:border-emerald-800">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            {t.supportVerifiedAccount}
-          </span>
-        </div>
-
-        {/* Number Box with One-Click Copy */}
-        <div className="bg-stone-50 dark:bg-stone-850 border border-stone-200 dark:border-stone-750 rounded-2xl p-4 sm:p-5 mb-4 transition-colors">
-          <div className="text-xs font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center justify-between">
-            <span>{t.supportBkashNumberLabel}</span>
-            <span className="text-[11px] text-stone-400 dark:text-stone-500">{t.supportCountry}</span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="font-mono text-xl sm:text-2xl font-bold text-stone-900 dark:text-white tracking-wider">
-              {bkashNumber}
-            </div>
-
-            <button
-              onClick={handleCopyNumber}
-              className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all cursor-pointer shadow-xs active:scale-95 ${
-                copiedNumber
-                  ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                  : "bg-[#E2136E] hover:bg-[#c2105e] text-white"
-              }`}
-              title={t.supportCopyNumberBtn}
-            >
-              {copiedNumber ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>{t.supportNumberCopied}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>{t.supportCopyNumberBtn}</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Reference Box */}
-        <div className="bg-stone-50 dark:bg-stone-850 border border-stone-200 dark:border-stone-750 rounded-2xl p-3.5 sm:p-4 mb-6 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold text-stone-500 dark:text-stone-400 block">
-                {t.supportRefLabel}
-              </span>
-              <span className="font-mono font-bold text-sm sm:text-base text-blue-600 dark:text-blue-400">
-                {reference}
-              </span>
-            </div>
-
             <button
               onClick={handleCopyRef}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-200/80 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-800 dark:text-stone-200 text-xs font-medium transition-all cursor-pointer self-start sm:self-center"
-              title={t.supportCopyRefBtn}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg border border-sage-300 dark:border-sage-700 hover:border-brand-500 dark:hover:border-brand-400 text-[15px] transition-colors"
             >
-              {copiedRef ? (
-                <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-emerald-700 dark:text-emerald-300">{t.supportRefCopied}</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>{t.supportCopyRefBtn}</span>
-                </>
-              )}
+              {copiedRef ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedRef ? t.supportRefCopied : t.supportCopyRefBtn}
             </button>
           </div>
         </div>
 
-        {/* How to Send Instructions */}
-        <div className="pt-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400 mb-3 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>{t.supportHowToTitle}</span>
-          </h3>
-
-          <ol className="space-y-2 text-xs sm:text-sm text-stone-700 dark:text-stone-300 leading-relaxed list-decimal pl-4">
-            <li>
-              {t.supportStep1Pre}<strong>{t.supportStep1Bold}</strong>{t.supportStep1Post}
-            </li>
-            <li>
-              <strong>{t.supportStep2}</strong>
-            </li>
-            <li>
-              {t.supportStep3Pre}<span className="font-mono font-semibold text-stone-900 dark:text-stone-100">{bkashNumber}</span>
-            </li>
-            <li>
-              {t.supportStep4}
-            </li>
-            <li>
-              {t.supportStep5Pre}<span className="font-mono font-semibold text-blue-600 dark:text-blue-400">{reference}</span>
-            </li>
-            <li>
-              {t.supportStep6}
-            </li>
+        <div className="p-6 sm:p-9 bg-sage-100 dark:bg-sage-850">
+          <h2 className="text-xl font-semibold">{t.supportHowToTitle}</h2>
+          <ol className="mt-4 list-decimal ps-6 space-y-3 text-[17px] leading-relaxed marker:font-semibold marker:text-brass-600 dark:marker:text-brass-400">
+            <li>{t.supportStep1Pre}{t.supportStep1Bold}{t.supportStep1Post}</li>
+            <li>{t.supportStep2}</li>
+            <li>{t.supportStep3Pre}<span dir="ltr" className="font-semibold whitespace-nowrap">{bkashNumber}</span></li>
+            <li>{t.supportStep4}</li>
+            <li>{t.supportStep5Pre}<span dir="ltr" className="font-semibold">{reference}</span></li>
+            <li>{t.supportStep6}</li>
           </ol>
         </div>
-      </div>
+      </section>
 
-      {/* Why Support Section */}
-      <div className="bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl p-5 sm:p-6 mb-8">
-        <h3 className="text-sm sm:text-base font-bold text-stone-900 dark:text-white mb-3 flex items-center gap-2">
-          <Heart className="w-4 h-4 text-pink-500 fill-pink-500/30" />
-          <span>{t.supportWhyImportantTitle}</span>
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-4">
-          <div className="bg-white dark:bg-stone-850 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800">
-            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-2.5">
-              <Gift className="w-4 h-4" />
+      <section>
+        <h2 className="display text-2xl sm:text-3xl">{t.supportWhyImportantTitle}</h2>
+        <dl className="mt-4 divide-y divide-sage-200 dark:divide-sage-800">
+          {[
+            [t.supportBenefit1Title, t.supportBenefit1Desc],
+            [t.supportBenefit2Title, t.supportBenefit2Desc],
+            [t.supportBenefit3Title, t.supportBenefit3Desc],
+          ].map(([title, desc]) => (
+            <div key={title} className="py-5 grid md:grid-cols-[1fr_2fr] gap-x-10 gap-y-1.5">
+              <dt className="text-lg font-semibold">{title}</dt>
+              <dd className="text-[17px] leading-relaxed text-sage-600 dark:text-sage-300">{desc}</dd>
             </div>
-            <h4 className="text-xs font-bold text-stone-900 dark:text-stone-100 mb-1">
-              {t.supportBenefit1Title}
-            </h4>
-            <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-              {t.supportBenefit1Desc}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-stone-850 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2.5">
-              <Code2 className="w-4 h-4" />
-            </div>
-            <h4 className="text-xs font-bold text-stone-900 dark:text-stone-100 mb-1">
-              {t.supportBenefit2Title}
-            </h4>
-            <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-              {t.supportBenefit2Desc}
-            </p>
-          </div>
-
-          <div className="bg-white dark:bg-stone-850 p-4 rounded-xl border border-stone-200/80 dark:border-stone-800">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/80 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-2.5">
-              <Users className="w-4 h-4" />
-            </div>
-            <h4 className="text-xs font-bold text-stone-900 dark:text-stone-100 mb-1">
-              {t.supportBenefit3Title}
-            </h4>
-            <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-              {t.supportBenefit3Desc}
-            </p>
-          </div>
-        </div>
-
-        <p className="text-xs text-stone-500 dark:text-stone-400 mt-5 text-center italic">
-          {t.supportDuaQuote}
-        </p>
-      </div>
-
-      {/* Return to Home CTA */}
-      <div className="text-center">
-        <button
-          onClick={onBackToHome}
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-98 text-white font-semibold text-sm transition-all shadow-sm cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>{t.supportBackBtn}</span>
-        </button>
-      </div>
+          ))}
+        </dl>
+        <p className="mt-8 display text-xl max-w-2xl">{t.supportDuaQuote}</p>
+      </section>
     </div>
   );
 };

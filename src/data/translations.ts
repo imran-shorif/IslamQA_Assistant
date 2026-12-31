@@ -25,7 +25,6 @@ export const translations = {
     // Hero Section
     heroBadge: "প্রামাণ্য দলীল ও নির্ভরযোগ্য ফতোয়া ভিত্তিক ইসলামিক সার্চ প্ল্যাটফর্ম",
     heroHeading1: "ইসলামিক জিজ্ঞাসা ও ফতোয়া খুঁজুন",
-    heroHeadingHighlight: "Search Fatwa-তে",
     heroDescPre: "আপনার দৈনন্দিন জীবনের যে কোনো ইসলামিক প্রশ্ন করুন। মডেলটি ",
     heroDescBold: "নির্বাচিত নির্ভরযোগ্য ফতোয়া ব্রেন",
     heroDescPost: " থেকে আপনার প্রেক্ষাপট বুঝে গোছানো উত্তর ও সরাসরি রেফারেন্স লিঙ্ক প্রদান করবে।",
@@ -277,8 +276,7 @@ export const translations = {
 
     // Hero Section
     heroBadge: "Grounded in Authentic Islamic Fatwas & Scholarly Consensus",
-    heroHeading1: "Search Islamic Inquiries & Fatwas on",
-    heroHeadingHighlight: "Search Fatwa",
+    heroHeading1: "Search Islamic questions & fatwas",
     heroDescPre: "Ask any Islamic questions regarding daily life and worship. The model synthesizes answers directly from ",
     heroDescBold: "selected scholarly fatwa brains",
     heroDescPost: " understanding your exact context, providing direct citations and live reference links.",
@@ -530,8 +528,7 @@ export const translations = {
 
     // Hero Section
     heroBadge: "محرك بحث إسلامي شامل مستند إلى الفتاوى المحررة والأدلة الشرعية",
-    heroHeading1: "ابحث عن الاستفسارات والفتاوى الإسلامية في",
-    heroHeadingHighlight: "Search Fatwa",
+    heroHeading1: "ابحث عن الاستفسارات والفتاوى الإسلامية",
     heroDescPre: "اطرح أي سؤال في شؤون دينك وعباداتك وحياتك اليومية. يقوم المساعد بتلخيص الفتوى مباشرة من ",
     heroDescBold: "المصادر والمراجع الفقهية المعتمدة",
     heroDescPost: " مع مراعاة سياق سؤالك وتزويدك بروابط الأدلة والمراجع الحية المعتمدة.",
@@ -784,7 +781,6 @@ export const translations = {
     // Hero Section
     heroBadge: "مستند فتاویٰ اور شرعی دلائل پر مبنی جامع اسلامی پلیٹ فارم",
     heroHeading1: "اسلامی سوالات اور فتاویٰ تلاش کریں",
-    heroHeadingHighlight: "Search Fatwa میں",
     heroDescPre: "اپنی روزمرہ زندگی کا کوئی بھی دینی یا فقہی سوال پوچھیں۔ یہ ماڈل ",
     heroDescBold: "منتخب کردہ معتبر فتاویٰ برین",
     heroDescPost: " کے فتاویٰ سے آپ کے سوال کا سیاق و سباق سمجھ کر جامع جواب اور براہ راست حوالہ جاتی لنکس فراہم کرتا ہے۔",

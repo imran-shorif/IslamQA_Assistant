@@ -2,12 +2,66 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Colours come from the logo: pine ground, brass lettering, green-tinted neutrals. */
+@theme {
+  --font-sans: "Anek Bangla", "Noto Naskh Arabic", system-ui, sans-serif;
+  --font-display: "Tiro Bangla", "Amiri", Georgia, serif;
+
+  /* Bengali and Arabic need more line height than the defaults at large sizes */
+  --text-xl--line-height: 1.4;
+  --text-2xl--line-height: 1.35;
+  --text-3xl--line-height: 1.35;
+  --text-5xl--line-height: 1.3;
+
+  --color-brand-50: #eaf5f1;
+  --color-brand-100: #cfe8df;
+  --color-brand-200: #a3d3c4;
+  --color-brand-300: #7cc4b1;
+  --color-brand-400: #4fa893;
+  --color-brand-500: #267f6b;
+  --color-brand-600: #1a6b5a;
+  --color-brand-700: #145548;
+  --color-brand-800: #10443a;
+  --color-brand-900: #0d332c;
+  --color-brand-950: #0a2721;
+
+  --color-brass-50: #fbf6ea;
+  --color-brass-100: #f6ebd3;
+  --color-brass-200: #ead4a4;
+  --color-brass-300: #ddbb74;
+  --color-brass-400: #cfa352;
+  --color-brass-500: #b5873a;
+  --color-brass-600: #936a2a;
+  --color-brass-700: #72511f;
+
+  --color-sage-50: #f5f8f6;
+  --color-sage-100: #ecf1ee;
+  --color-sage-200: #dae3de;
+  --color-sage-250: #cdd8d2;
+  --color-sage-300: #bccac3;
+  --color-sage-400: #93a69e;
+  --color-sage-500: #5d7169;
+  --color-sage-600: #4a5c55;
+  --color-sage-700: #374741;
+  --color-sage-750: #2c3d37;
+  --color-sage-800: #20352f;
+  --color-sage-850: #182b26;
+  --color-sage-900: #12231f;
+  --color-sage-950: #0b1815;
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     scroll-behavior: smooth;
-    font-family: "Hind Siliguri", "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* Arabic-script pages lead with Arabic faces */
+  html:lang(ar),
+  html:lang(ur) {
+    --font-sans: "Noto Naskh Arabic", "Anek Bangla", system-ui, sans-serif;
+    --font-display: "Amiri", "Noto Naskh Arabic", Georgia, serif;
   }
 
   html.dark {
@@ -22,11 +76,69 @@
     min-height: 100vh;
     min-height: 100dvh;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    font-family: "Hind Siliguri", "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brass-400);
+    outline-offset: 2px;
+  }
+}
+
+/* The display faces have a single weight; never let the browser fake a bold. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* Star-and-cross tiling built from the logo's eight-point star, fading out behind the text. */
+.khatam-field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 100 100' fill='none' stroke='%23cfa352' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M100 50 85.4 64.6V85.4H64.6L50 100 35.4 85.4H14.6V64.6L0 50 14.6 35.4V14.6H35.4L50 0 64.6 14.6H85.4V35.4Z'/%3E%3Cpath stroke-opacity='.55' d='M76 50 68.4 57.6V68.4H57.6L50 76 42.4 68.4H31.6V57.6L24 50 31.6 42.4V31.6H42.4L50 24 57.6 31.6H68.4V42.4Z'/%3E%3C/svg%3E");
+  background-size: 96px 96px;
+  background-position: right top;
+  opacity: 0.38;
+  mask-image: linear-gradient(to left, #000 0%, transparent 62%);
+}
+
+[dir="rtl"] .khatam-field {
+  background-position: left top;
+  mask-image: linear-gradient(to right, #000 0%, transparent 62%);
+}
+
+@media (max-width: 640px) {
+  .khatam-field {
+    opacity: 0.22;
+  }
+}
+
+.star-turn {
+  animation: star-turn 6s linear infinite;
+}
+
+@keyframes star-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -37,6 +149,6 @@
 
 /* Hide scrollbar for IE, Edge and Firefox */
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

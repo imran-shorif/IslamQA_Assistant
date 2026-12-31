@@ -1,283 +1,225 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
-  BookOpen,
-  ShieldCheck,
   History,
   Globe,
-  ExternalLink,
-  Heart,
-  Info,
-  User as UserIcon,
   LogOut,
   ChevronDown,
   Cloud,
+  Menu,
+  X,
 } from "lucide-react";
 import { ThemeToggle, ThemeMode } from "./ThemeToggle";
 import { translations, Language } from "../data/translations";
 import { useAuth } from "../context/AuthContext";
-import { SearchFatwaLogo } from "./SearchFatwaLogo";
+
+type View = "home" | "support" | "about" | "reference";
 
 interface HeaderProps {
   language: Language;
-  resolvedLanguage?: Language;
   onLanguageChange: (lang: Language) => void;
   historyCount: number;
   onOpenHistory: () => void;
-  onHomeClick?: (e: React.MouseEvent) => void;
+  onHomeClick: (e: React.MouseEvent) => void;
   theme: ThemeMode;
-  resolvedTheme: "light" | "dark";
   onThemeChange: (theme: ThemeMode) => void;
-  currentView?: "home" | "support" | "about" | "reference";
-  onSupportClick?: () => void;
-  onAboutClick?: () => void;
-  onReferenceClick?: () => void;
-  onOpenAuthModal?: () => void;
+  currentView: View;
+  onSupportClick: () => void;
+  onAboutClick: () => void;
+  onReferenceClick: () => void;
+  onOpenAuthModal: () => void;
 }
+
+const LANGUAGES: { id: Language; label: string }[] = [
+  { id: "bn", label: "বাংলা" },
+  { id: "en", label: "English" },
+  { id: "ar", label: "العربية" },
+  { id: "ur", label: "اردو" },
+];
+
+const MENU_LABEL: Record<Language, string> = {
+  bn: "মেনু",
+  en: "Menu",
+  ar: "القائمة",
+  ur: "مینو",
+};
+
+const SYNC_LABEL: Record<Language, string> = {
+  bn: "ক্লাউড সিঙ্ক সক্রিয়",
+  en: "Cloud sync active",
+  ar: "المزامنة السحابية مفعّلة",
+  ur: "کلاؤڈ ہم آہنگی فعال ہے",
+};
 
 export const Header: React.FC<HeaderProps> = ({
   language,
-  resolvedLanguage,
   onLanguageChange,
   historyCount,
   onOpenHistory,
   onHomeClick,
   theme,
-  resolvedTheme,
   onThemeChange,
-  currentView = "home",
+  currentView,
   onSupportClick,
   onAboutClick,
   onReferenceClick,
   onOpenAuthModal,
 }) => {
   const { currentUser, logout } = useAuth();
-  const activeLang = resolvedLanguage || language;
-  const t = translations[activeLang] || translations.bn;
+  const t = translations[language] || translations.bn;
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  // Close menus on an outside click or Escape
   useEffect(() => {
+    if (!isUserMenuOpen && !isMenuOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        userMenuRef.current &&
-        !userMenuRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      if (!userMenuRef.current?.contains(target)) setIsUserMenuOpen(false);
+      if (!headerRef.current?.contains(target)) setIsMenuOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
         setIsUserMenuOpen(false);
+        setIsMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isUserMenuOpen, isMenuOpen]);
+
+  const navItems: { view: View; label: string; onClick: () => void }[] = [
+    { view: "reference", label: t.referenceBtn, onClick: onReferenceClick },
+    { view: "about", label: t.aboutBtn, onClick: onAboutClick },
+    { view: "support", label: t.supportBtn, onClick: onSupportClick },
+  ];
 
   return (
-    <header className="sticky top-0 z-30 bg-stone-900/95 dark:bg-black/95 backdrop-blur-md text-stone-100 border-b border-stone-800 dark:border-stone-850 shadow-md transition-colors duration-200">
-      <div className="max-w-6xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4">
-        {/* Logo and Brand */}
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          {/* Logo icon (Home redirect) */}
-          <a
-            href="/"
-            onClick={onHomeClick}
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl overflow-hidden flex items-center justify-center hover:opacity-90 active:scale-95 transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 shadow-sm border border-amber-500/50 bg-stone-950"
-            title={t.homeTitle}
-          >
-            <img
-              src="/official-logo.jpg"
-              alt="Search Fatwa Official Logo"
-              className="w-full h-full object-cover"
-            />
-          </a>
-
-          <div className="min-w-0 flex items-center gap-2">
-            {/* Brand title (Home redirect) - Guaranteed never truncated */}
-            <a
-              href="/"
-              onClick={onHomeClick}
-              className="font-extrabold text-sm sm:text-base md:text-lg tracking-tight text-white hover:text-emerald-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded whitespace-nowrap flex items-center gap-1"
-              title={t.homeTitle}
-            >
-              <span>{t.appName}</span>
-              <span className="text-emerald-400 font-bold">{t.appSubtitle}</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Right side actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5">
-          {/* Theme Mode Activation Button (System, Light, Dark) */}
-          <ThemeToggle
-            theme={theme}
-            resolvedTheme={resolvedTheme}
-            onThemeChange={onThemeChange}
-            language={resolvedLanguage}
+    <header ref={headerRef} className="sticky top-0 z-30 bg-brand-950 text-white">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-2 lg:gap-3">
+        <a
+          href="/"
+          onClick={(e) => {
+            setIsMenuOpen(false);
+            onHomeClick(e);
+          }}
+          title={t.homeTitle}
+          className="flex items-center gap-2 sm:gap-2.5 rounded-lg min-w-0"
+        >
+          <img
+            src="/official-logo.jpg"
+            alt=""
+            className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-brass-400/50"
           />
+          <span className="text-base sm:text-lg font-semibold truncate">
+            {t.appName} {t.appSubtitle}
+          </span>
+        </a>
 
-          {/* Language selector - বাংলা, English, العربية, اردو */}
-          <div className="relative flex items-center bg-stone-800/90 hover:bg-stone-750 border border-stone-700/70 rounded-lg px-1.5 sm:px-2 h-8 sm:h-9 text-xs transition-colors shrink-0">
-            <Globe className="w-3.5 h-3.5 text-blue-400 shrink-0 mr-1" />
-            <select
-              value={language}
-              onChange={(e) =>
-                onLanguageChange(e.target.value as Language)
-              }
-              aria-label="Select preferred language"
-              className="bg-transparent text-stone-200 text-[11px] sm:text-xs font-medium focus:outline-none cursor-pointer pr-0.5"
-            >
-              <option value="bn" className="bg-stone-900 text-stone-200">
-                বাংলা
-              </option>
-              <option value="en" className="bg-stone-900 text-stone-200">
-                English
-              </option>
-              <option value="ar" className="bg-stone-900 text-stone-200">
-                العربية
-              </option>
-              <option value="ur" className="bg-stone-900 text-stone-200">
-                اردو
-              </option>
-            </select>
-          </div>
-
-          {/* Reference Page Button */}
-          {onReferenceClick && (
+        <nav className="hidden lg:flex items-center gap-1 ms-6">
+          {navItems.map((item) => (
             <button
-              onClick={onReferenceClick}
-              className={`flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs border ${
-                currentView === "reference"
-                  ? "bg-emerald-600 text-white border-emerald-500 shadow-sm"
-                  : "bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-200 hover:text-white border-stone-700/60"
+              key={item.view}
+              onClick={item.onClick}
+              aria-current={currentView === item.view ? "page" : undefined}
+              className={`h-9 px-3 rounded-lg text-[15px] transition-colors ${
+                currentView === item.view
+                  ? "text-brass-300 font-medium"
+                  : "text-brand-100 hover:text-white hover:bg-white/8"
               }`}
-              title={t.referenceTitle}
-              aria-label={t.referenceBtn}
             >
-              <BookOpen className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${currentView === "reference" ? "text-white" : "text-emerald-400"}`} />
-              <span className="hidden sm:inline">{t.referenceBtn}</span>
+              {item.label}
             </button>
-          )}
+          ))}
+        </nav>
 
-          {/* History button */}
+        <div className="ms-auto shrink-0 flex items-center sm:gap-2">
           <button
             id="history-toggle-btn"
             onClick={onOpenHistory}
-            className="relative flex items-center justify-center h-8 w-8 sm:w-auto sm:h-9 sm:px-2.5 rounded-lg bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-200 text-xs font-medium transition-all border border-stone-700/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 cursor-pointer shrink-0"
             title={t.historyTitle}
             aria-label={t.historyTitle}
+            className="relative flex items-center gap-1.5 h-10 lg:h-9 px-2.5 rounded-lg text-[15px] text-brand-100 hover:text-white hover:bg-white/8 transition-colors"
           >
-            <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-stone-300" />
-            <span className="hidden sm:inline sm:ml-1.5">{t.historyBtn}</span>
+            <History className="w-[18px] h-[18px]" />
+            <span className="hidden lg:inline">{t.historyBtn}</span>
             {historyCount > 0 && (
-              <span className="absolute -top-1 -right-1 sm:static sm:ml-1.5 min-w-[15px] h-3.5 sm:h-4 px-1 rounded-full bg-blue-600 text-[9px] sm:text-[10px] text-white font-bold flex items-center justify-center leading-none shadow-xs">
+              <span className="max-lg:absolute max-lg:top-0 max-lg:end-0 min-w-4 lg:min-w-5 h-4 lg:h-5 px-1 rounded-full bg-brand-700 lg:bg-white/15 text-[11px] lg:text-xs font-medium flex items-center justify-center tabular-nums">
                 {historyCount}
               </span>
             )}
           </button>
 
-          {/* About Us Button */}
-          {onAboutClick && (
-            <button
-              onClick={onAboutClick}
-              className={`flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs border ${
-                currentView === "about"
-                  ? "bg-blue-600 text-white border-blue-500 shadow-sm"
-                  : "bg-stone-800 hover:bg-stone-700 active:scale-95 text-stone-200 hover:text-white border-stone-700/60"
-              }`}
-              title={t.aboutTitle}
-              aria-label={t.aboutBtn}
+          <label className="relative flex items-center h-10 lg:h-9 ps-2 rounded-lg text-brand-100 hover:text-white hover:bg-white/8 transition-colors">
+            <Globe className="w-[18px] h-[18px] shrink-0" />
+            <select
+              value={language}
+              onChange={(e) => onLanguageChange(e.target.value as Language)}
+              aria-label="Language"
+              className="appearance-none bg-transparent h-full ps-1.5 pe-2 sm:pe-6 text-[15px] rounded-lg"
             >
-              <Info className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${currentView === "about" ? "text-white" : "text-blue-400"}`} />
-              <span className="hidden sm:inline">{t.aboutBtn}</span>
-            </button>
-          )}
+              {LANGUAGES.map((lang) => (
+                <option key={lang.id} value={lang.id} className="bg-brand-950 text-white">
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="hidden sm:block w-3.5 h-3.5 absolute end-1.5 pointer-events-none" />
+          </label>
 
-          {/* Support Us Button */}
-          {onSupportClick && (
-            <button
-              onClick={onSupportClick}
-              className={`flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer shadow-xs border ${
-                currentView === "support"
-                  ? "bg-pink-600 text-white border-pink-500 shadow-sm"
-                  : "bg-pink-500/15 hover:bg-pink-500/25 active:scale-95 text-pink-300 hover:text-pink-100 border-pink-500/30"
-              }`}
-              title={t.supportTitle}
-              aria-label={t.supportBtn}
-            >
-              <Heart
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  currentView === "support"
-                    ? "fill-white text-white"
-                    : "fill-pink-400 text-pink-400"
-                }`}
-              />
-              <span className="hidden sm:inline">{t.supportBtn}</span>
-            </button>
-          )}
+          <div className="hidden lg:block">
+            <ThemeToggle theme={theme} onThemeChange={onThemeChange} language={language} />
+          </div>
 
-          {/* User Auth: Login / Profile Button */}
           {currentUser ? (
             <div className="relative shrink-0" ref={userMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-1.5 h-8 sm:h-9 px-1.5 sm:px-2.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-600/50 text-emerald-100 text-xs font-medium transition-all active:scale-95 cursor-pointer"
+                aria-expanded={isUserMenuOpen}
                 title={currentUser.displayName || currentUser.email || t.authAccount}
+                className="flex items-center gap-1 h-10 px-1 rounded-lg hover:bg-white/8 transition-colors"
               >
                 {currentUser.photoURL ? (
                   <img
                     src={currentUser.photoURL}
-                    alt={currentUser.displayName || "User"}
-                    className="w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full object-cover border border-emerald-400"
+                    alt=""
+                    className="w-8 h-8 rounded-full object-cover ring-1 ring-brass-400/60"
                   />
                 ) : (
-                  <div className="w-5 h-5 sm:w-5.5 sm:h-5.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] sm:text-xs flex items-center justify-center">
-                    {(currentUser.displayName || currentUser.email || "U")
-                      .charAt(0)
-                      .toUpperCase()}
-                  </div>
+                  <span className="w-8 h-8 rounded-full bg-brand-600 ring-1 ring-brass-400/60 font-semibold text-sm flex items-center justify-center">
+                    {(currentUser.displayName || currentUser.email || "U").charAt(0).toUpperCase()}
+                  </span>
                 )}
-                <span className="hidden md:inline max-w-[90px] truncate text-emerald-200">
-                  {currentUser.displayName || currentUser.email?.split("@")[0]}
-                </span>
-                <ChevronDown className="w-3 h-3 text-emerald-400 opacity-70" />
+                <ChevronDown className="w-3.5 h-3.5 text-brand-200" />
               </button>
 
-              {/* User Dropdown Popover */}
               {isUserMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-stone-900 text-stone-100 rounded-xl shadow-2xl border border-stone-800 py-2.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                  <div className="px-3.5 py-2 border-b border-stone-800/80">
-                    <p className="text-xs font-semibold text-white truncate">
-                      {currentUser.displayName || "User"}
+                <div className="absolute end-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl bg-white dark:bg-sage-900 text-sage-900 dark:text-sage-100 border border-sage-200 dark:border-sage-750 shadow-xl p-1.5 z-50">
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-semibold truncate">{currentUser.displayName || "User"}</p>
+                    <p className="text-sm text-sage-500 dark:text-sage-400 truncate">{currentUser.email}</p>
+                    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-300">
+                      <Cloud className="w-3.5 h-3.5" />
+                      {SYNC_LABEL[language]}
                     </p>
-                    <p className="text-[11px] text-stone-400 truncate mt-0.5 font-mono">
-                      {currentUser.email}
-                    </p>
-                    <div className="mt-2 flex items-center gap-1.5 text-[10px] text-emerald-400 bg-emerald-950/50 border border-emerald-800/40 px-2 py-0.5 rounded-full w-fit">
-                      <Cloud className="w-3 h-3" />
-                      <span>
-                        {activeLang === "bn"
-                          ? "ক্লাউড সিঙ্ক সক্রিয়"
-                          : activeLang === "ar"
-                          ? "المزامنة السحابية مفعّلة"
-                          : activeLang === "ur"
-                          ? "کلاؤڈ ہم آہنگی فعال ہے"
-                          : "Cloud Sync Active"}
-                      </span>
-                    </div>
                   </div>
-
-                  <div className="px-1.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setIsUserMenuOpen(false);
-                        await logout();
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-400 hover:text-red-300 hover:bg-stone-800 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>{t.authSignOut}</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsUserMenuOpen(false);
+                      await logout();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm rounded-lg text-red-700 dark:text-red-300 hover:bg-sage-100 dark:hover:bg-sage-800 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    {t.authSignOut}
+                  </button>
                 </div>
               )}
             </div>
@@ -285,16 +227,61 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onOpenAuthModal}
-              className="flex items-center gap-1.5 h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 active:scale-95 text-white text-xs font-semibold transition-all border border-emerald-600/60 shadow-xs cursor-pointer shrink-0"
               title={t.authSignInOrRegister}
-              aria-label={t.authSignInOrRegister}
+              className="hidden sm:block h-9 px-4 rounded-lg border border-brass-400/60 text-brass-200 hover:bg-brass-400/15 text-[15px] font-medium transition-colors whitespace-nowrap"
             >
-              <UserIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-100 shrink-0" />
-              <span className="hidden sm:inline">{t.authSignIn}</span>
+              {t.authSignIn}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-expanded={isMenuOpen}
+            aria-label={MENU_LABEL[language]}
+            className="lg:hidden flex h-10 w-10 items-center justify-center rounded-lg text-brand-100 hover:bg-white/8 transition-colors"
+          >
+            {isMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
+
+      {isMenuOpen && (
+        <div className="lg:hidden absolute inset-x-0 top-full bg-brand-950 border-t border-white/10 shadow-xl px-4 sm:px-6 pb-5 pt-2">
+          <nav className="flex flex-col">
+            {navItems.map((item) => (
+              <button
+                key={item.view}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  item.onClick();
+                }}
+                aria-current={currentView === item.view ? "page" : undefined}
+                className={`text-start py-3 text-lg border-b border-white/10 ${
+                  currentView === item.view ? "text-brass-300" : "text-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <ThemeToggle theme={theme} onThemeChange={onThemeChange} language={language} />
+            {!currentUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  onOpenAuthModal();
+                }}
+                className="sm:hidden h-10 px-5 rounded-lg border border-brass-400/60 text-brass-200 font-medium"
+              >
+                {t.authSignIn}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 };

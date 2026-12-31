@@ -10,6 +10,7 @@ import { AboutPage } from "./components/AboutPage";
 import { ReferencePage } from "./components/ReferencePage";
 import { AuthModal } from "./components/AuthModal";
 import { VisitorCounter } from "./components/VisitorCounter";
+import { KhatamStar } from "./components/KhatamStar";
 import {
   QnAResponse,
   ChatHistoryItem,
@@ -24,16 +25,7 @@ import {
   deleteHistoryItemFromFirestore,
   clearUserHistoryFromFirestore,
 } from "./lib/firestoreHistory";
-import {
-  ShieldCheck,
-  BookOpen,
-  AlertCircle,
-  Loader2,
-  ArrowUp,
-  MessageSquarePlus,
-  Info,
-  Heart,
-} from "lucide-react";
+import { AlertCircle, ArrowUp, MessageSquarePlus } from "lucide-react";
 
 const STORAGE_KEY = "islamqa_ai_history_v1";
 const LANG_STORAGE_KEY = "islamqa_language_pref";
@@ -41,7 +33,7 @@ const PREV_LANG_STORAGE_KEY = "islamqa_prev_resolved_language";
 
 export default function App() {
   const { currentUser } = useAuth();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   const [currentView, setCurrentView] = useState<"home" | "support" | "about" | "reference">(() => {
     if (typeof window !== "undefined") {
@@ -180,6 +172,19 @@ export default function App() {
       isCancelled = true;
     };
   }, [currentUser]);
+
+  // Escape closes whichever overlay is open
+  useEffect(() => {
+    if (!isHistoryOpen && !isAuthModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsHistoryOpen(false);
+        setIsAuthModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isHistoryOpen, isAuthModalOpen]);
 
   // Listen to window scroll to show/hide FAB
   useEffect(() => {
@@ -383,18 +388,18 @@ export default function App() {
     }
   };
 
+  // Once there is something to read, the introduction steps aside for the answer
+  const showIntro = !currentResponse && !isLoading;
+
   return (
-    <div className="min-h-screen bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans selection:bg-emerald-100 dark:selection:bg-emerald-950 selection:text-emerald-900 dark:selection:text-emerald-200 transition-colors duration-200">
-      {/* Top Header */}
+    <div className="min-h-screen flex flex-col">
       <Header
         language={language}
-        resolvedLanguage={resolvedLanguage}
         onLanguageChange={handleLanguageChange}
         historyCount={history.length}
         onOpenHistory={() => setIsHistoryOpen(true)}
         onHomeClick={handleResetHome}
         theme={theme}
-        resolvedTheme={resolvedTheme}
         onThemeChange={setTheme}
         currentView={currentView}
         onSupportClick={handleNavigateToSupport}
@@ -406,114 +411,83 @@ export default function App() {
         }}
       />
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-8 flex flex-col">
-        {currentView === "about" ? (
-          <AboutPage
-            onBackToHome={handleResetHome}
-            onNavigateToSupport={handleNavigateToSupport}
-            language={resolvedLanguage}
-          />
-        ) : currentView === "support" ? (
-          <SupportPage
-            onBackToHome={handleResetHome}
-            language={resolvedLanguage}
-          />
-        ) : currentView === "reference" ? (
-          <ReferencePage
-            onBackToHome={handleResetHome}
-            language={resolvedLanguage}
-          />
-        ) : (
-          <>
-            {/* Hero Section - Compact on mobile so search input is right at the top */}
-            <section className="text-center max-w-3xl mx-auto mb-2 sm:mb-6 px-1">
-              {/* Official Brand Emblem */}
-              <div className="flex items-center justify-center mb-2">
-                <div className="relative group">
-                  <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-amber-500/40 via-emerald-500/25 to-amber-500/40 blur-xs opacity-75 group-hover:opacity-100 transition-opacity duration-300" />
-                  <img
-                    src="/official-logo.jpg"
-                    alt="Search Fatwa Official Logo"
-                    className="relative w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl shadow-md border-2 border-amber-400/60 object-cover"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 mb-1.5 sm:mb-3.5">
-                <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 text-[10px] sm:text-xs font-semibold leading-snug">
-                  <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>{t.heroBadge}</span>
-                </div>
-                <VisitorCounter language={resolvedLanguage} variant="hero" />
-              </div>
-
-              <h1 className="text-xl sm:text-4xl font-extrabold text-stone-900 dark:text-white tracking-tight leading-tight sm:leading-snug">
-                {t.heroHeading1} <br className="hidden sm:inline" />
-                <span className="text-emerald-600 dark:text-emerald-400">
-                  {t.heroHeadingHighlight}
-                </span>
-              </h1>
-
-              <p className="mt-1 sm:mt-2 text-[11px] sm:text-base text-stone-600 dark:text-stone-300 leading-relaxed max-w-2xl mx-auto line-clamp-2 sm:line-clamp-none">
-                {t.heroDescPre}
-                <strong className="text-stone-800 dark:text-stone-100 font-semibold">
-                  {t.heroDescBold}
-                </strong>
-                {t.heroDescPost}
-              </p>
-            </section>
-
-            {/* Comparison Feature Banner */}
-            <ComparisonBanner language={resolvedLanguage} />
-
-            {/* Question Input Area */}
-            <div className="mb-5 sm:mb-6">
-              <QuestionInput
-                question={question}
-                onChange={setQuestion}
-                onSubmit={(e) => {
-                  if (e) e.preventDefault();
-                  handleAskQuestion();
-                }}
-                isLoading={isLoading}
-                onClear={() => setQuestion("")}
-                language={resolvedLanguage}
-                selectedSources={selectedSources}
-                onSourcesChange={setSelectedSources}
-              />
+      {currentView !== "home" ? (
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+          {currentView === "about" ? (
+            <AboutPage
+              onBackToHome={handleResetHome}
+              onNavigateToSupport={handleNavigateToSupport}
+              language={resolvedLanguage}
+            />
+          ) : currentView === "support" ? (
+            <SupportPage onBackToHome={handleResetHome} language={resolvedLanguage} />
+          ) : (
+            <ReferencePage onBackToHome={handleResetHome} language={resolvedLanguage} />
+          )}
+        </main>
+      ) : (
+        <main className="flex-1 w-full">
+          <div className="relative bg-brand-950 text-white">
+            <div className="khatam-field absolute inset-0" aria-hidden="true" />
+            <div
+              className={`relative max-w-5xl mx-auto px-4 sm:px-6 pb-32 sm:pb-36 ${
+                showIntro ? "pt-8 sm:pt-16" : "pt-4"
+              }`}
+            >
+              {showIntro && (
+                <>
+                  <h1 className="display text-[2rem] sm:text-5xl max-w-2xl">{t.heroHeading1}</h1>
+                  <p className="mt-3 sm:mt-4 max-w-xl text-base sm:text-lg leading-relaxed text-brand-100">
+                    {t.heroDescPre}
+                    {t.heroDescBold}
+                    {t.heroDescPost}
+                  </p>
+                </>
+              )}
             </div>
+          </div>
 
-            {/* Loading Indicator */}
+          <div className="relative max-w-5xl mx-auto px-4 sm:px-6 -mt-24 sm:-mt-26 pb-16 sm:pb-24">
+            <QuestionInput
+              question={question}
+              onChange={setQuestion}
+              onSubmit={(e) => {
+                if (e) e.preventDefault();
+                handleAskQuestion();
+              }}
+              isLoading={isLoading}
+              onClear={() => setQuestion("")}
+              language={resolvedLanguage}
+              selectedSources={selectedSources}
+              onSourcesChange={setSelectedSources}
+            />
+
             {isLoading && (
-              <div className="my-6 p-6 sm:p-8 bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-850 rounded-2xl flex flex-col items-center justify-center text-center animate-pulse">
-                <div className="relative mb-4">
-                  <div className="w-12 h-12 rounded-full border-4 border-blue-200 dark:border-blue-800 border-t-blue-600 dark:border-t-blue-400 animate-spin"></div>
-                  <BookOpen className="w-5 h-5 text-blue-600 dark:text-blue-400 absolute inset-0 m-auto" />
+              <div role="status" className="mt-8 flex items-center gap-5 px-1 sm:px-6 py-6">
+                <KhatamStar className="star-turn w-12 h-12 shrink-0 text-brass-500 dark:text-brass-400" />
+                <div>
+                  <p className="display text-xl sm:text-2xl">{t.loadingTitle}</p>
+                  <p className="mt-1 text-base text-sage-600 dark:text-sage-300">
+                    {t.loadingSteps[loadingStep]}
+                  </p>
                 </div>
-                <h3 className="text-base sm:text-lg font-semibold text-stone-850 dark:text-stone-100">
-                  {t.loadingTitle}
-                </h3>
-                <p className="text-xs sm:text-sm text-blue-800 dark:text-blue-300 mt-2 max-w-md min-h-[40px] flex items-center justify-center transition-all duration-300">
-                  {t.loadingSteps[loadingStep]}
-                </p>
               </div>
             )}
 
-            {/* Error Message */}
             {errorMessage && (
-              <div className="my-5 p-4 sm:p-5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-850 rounded-2xl flex items-start gap-3.5 text-red-850 dark:text-red-200 shadow-xs">
-                <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <h4 className="text-sm font-semibold text-red-900 dark:text-red-100">
-                    {t.errorTitle}
-                  </h4>
-                  <p className="text-xs sm:text-sm text-red-750 dark:text-red-300 mt-0.5 leading-relaxed">
+              <div
+                role="alert"
+                className="mt-6 p-5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-start gap-3.5"
+              >
+                <AlertCircle className="w-5 h-5 mt-1 shrink-0 text-red-700 dark:text-red-300" />
+                <div>
+                  <h2 className="font-semibold text-red-900 dark:text-red-100">{t.errorTitle}</h2>
+                  <p className="mt-0.5 text-[15px] leading-relaxed text-red-800 dark:text-red-200">
                     {errorMessage}
                   </p>
                   <button
                     onClick={() => handleAskQuestion()}
-                    className="mt-3 text-xs font-semibold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-900/60 hover:bg-red-200 dark:hover:bg-red-900 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+                    className="mt-3 h-10 px-4 rounded-lg bg-red-700 hover:bg-red-800 text-white text-[15px] font-medium transition-colors"
                   >
                     {t.errorRetry}
                   </button>
@@ -521,106 +495,74 @@ export default function App() {
               </div>
             )}
 
-            {/* Answer Display */}
             {currentResponse && !isLoading && (
-              <div className="mb-8">
-                <AnswerCard
-                  data={currentResponse}
-                  language={resolvedLanguage}
-                />
+              <div className="mt-6 sm:mt-8">
+                <AnswerCard data={currentResponse} language={resolvedLanguage} />
               </div>
             )}
 
-            {/* Sample Suggested Topics */}
-            {!currentResponse && !isLoading && (
-              <div className="mt-2 mb-8">
+            {showIntro && (
+              <div className="mt-14 sm:mt-20 space-y-16 sm:space-y-24">
                 <SampleTopics
                   onSelectQuestion={handleSelectSample}
                   isLoading={isLoading}
                   language={resolvedLanguage}
                 />
+                <ComparisonBanner language={resolvedLanguage} />
               </div>
             )}
-          </>
-        )}
-      </main>
+          </div>
+        </main>
+      )}
 
-      {/* Floating Action Buttons */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col gap-2.5 items-end">
-        {/* Floating "New Question" FAB */}
-        {currentResponse && !isLoading && currentView === "home" && (
+      {/* Floating actions */}
+      <div className="fixed bottom-5 end-4 sm:end-6 z-20 flex items-center gap-2">
+        {currentResponse && !isLoading && currentView === "home" && showScrollTop && (
           <button
             onClick={scrollToInput}
-            className="flex items-center gap-2 bg-blue-700 hover:bg-blue-600 text-white px-3.5 py-2.5 rounded-full shadow-lg hover:shadow-xl active:scale-95 transition-all text-xs sm:text-sm font-semibold cursor-pointer border border-blue-500/40"
-            title={t.floatingNewQuestion}
-            aria-label={t.floatingNewQuestion}
+            className="flex items-center gap-2 h-12 px-5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-[15px] font-medium shadow-lg transition-colors"
           >
-            <MessageSquarePlus className="w-4 h-4" />
-            <span className="hidden sm:inline">{t.floatingNewQuestion}</span>
+            <MessageSquarePlus className="w-[18px] h-[18px]" />
+            {t.floatingNewQuestion}
           </button>
         )}
-
-        {/* Scroll To Top FAB */}
         {showScrollTop && (
           <button
             onClick={scrollToTop}
-            className="w-10 h-10 rounded-full bg-stone-850 hover:bg-stone-750 text-stone-200 hover:text-white shadow-lg active:scale-95 transition-all flex items-center justify-center border border-stone-700/60 cursor-pointer"
             title={t.floatingScrollTop}
             aria-label={t.floatingScrollTop}
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white dark:bg-sage-800 border border-sage-300 dark:border-sage-700 shadow-lg hover:border-brand-500 transition-colors"
           >
-            <ArrowUp className="w-4 h-4" />
+            <ArrowUp className="w-5 h-5" />
           </button>
         )}
       </div>
 
-      {/* Footer */}
-      <footer className="mt-auto border-t border-stone-200 dark:border-stone-850 bg-white/70 dark:bg-stone-900/70 backdrop-blur-xs py-5 px-4 text-center text-xs text-stone-500 dark:text-stone-400">
-        <div className="max-w-4xl mx-auto space-y-2">
-          <p className="leading-relaxed">
-            <span className="font-semibold text-stone-600 dark:text-stone-300 mr-1">{t.aiDisclaimerTitle}</span>
-            {t.aiDisclaimerText}
+      <footer className="mt-auto bg-brand-950 text-brand-100">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-24 sm:pb-12">
+          <div className="flex flex-col md:flex-row justify-between gap-8">
+            <div>
+              <p className="flex items-center gap-2.5 text-lg font-semibold text-white">
+                <img src="/official-logo.jpg" alt="" className="h-9 w-9 rounded-lg ring-1 ring-brass-400/50" />
+                {t.appName} {t.appSubtitle}
+              </p>
+              <nav className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+                <button onClick={handleNavigateToReference} className="hover:text-white hover:underline underline-offset-4">
+                  {t.referenceBtn}
+                </button>
+                <button onClick={handleNavigateToAbout} className="hover:text-white hover:underline underline-offset-4">
+                  {t.aboutBtn}
+                </button>
+                <button onClick={handleNavigateToSupport} className="hover:text-white hover:underline underline-offset-4">
+                  {t.supportBtn}
+                </button>
+              </nav>
+            </div>
+            <VisitorCounter language={resolvedLanguage} />
+          </div>
+          <p className="mt-8 pt-6 border-t border-white/12 max-w-none text-sm leading-relaxed text-brand-200">
+            <span className="font-semibold text-brand-100">{t.aiDisclaimerTitle}</span> {t.aiDisclaimerText}
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] text-stone-400 dark:text-stone-500">
-            <button
-              onClick={handleNavigateToAbout}
-              className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
-              title={t.aboutTitle}
-            >
-              <Info className="w-3.5 h-3.5" />
-              <span>{t.aboutBtn}</span>
-            </button>
-            <span>•</span>
-            <button
-              onClick={handleNavigateToReference}
-              className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 hover:underline font-medium cursor-pointer"
-              title={t.referenceTitle}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{t.referenceBtn}</span>
-            </button>
-            <span>•</span>
-            <button
-              onClick={handleNavigateToSupport}
-              className="inline-flex items-center gap-1.5 text-pink-500 hover:text-pink-400 transition-colors font-semibold cursor-pointer"
-              title={t.supportTitle}
-            >
-              <Heart className="w-3.5 h-3.5 fill-pink-500 text-pink-500" />
-              <span>{t.supportBtn}</span>
-            </button>
-            <span>•</span>
-            <span className="inline-flex items-center gap-1.5">
-              <img
-                src="/official-logo.jpg"
-                alt="Search Fatwa"
-                className="w-4 h-4 rounded-sm border border-amber-500/40 object-cover inline-block"
-              />
-              <span>Search Fatwa · {resolvedLanguage === "en" ? "Universal Islamic Knowledge Platform" : "সার্বজনীন ইসলামিক ফতোয়া ও জ্ঞান প্ল্যাটফর্ম"}</span>
-            </span>
-          </div>
-
-          <div className="pt-1 flex items-center justify-center">
-            <VisitorCounter language={resolvedLanguage} variant="footer" />
-          </div>
         </div>
       </footer>
 
@@ -639,6 +581,10 @@ export default function App() {
             model: "Search Fatwa Knowledge Engine",
           });
           setQuestion(item.question);
+          setErrorMessage(null);
+          setCurrentView("home");
+          if (currentView !== "home") window.history.pushState(null, "", "/");
+          window.scrollTo({ top: 0 });
         }}
         onClearHistory={handleClearHistory}
         onDeleteItem={handleDeleteItem}
