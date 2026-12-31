@@ -136,7 +136,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         </div>
       </section>
 
-      {/* Section 2: How IslamQA Assistant Solves It */}
+      {/* Section 2: How Search Fatwa Solves It */}
       <section className="mb-10">
         <div className="flex items-center gap-2 mb-4">
           <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
@@ -204,7 +204,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         </div>
       </section>
 
-      {/* Section 3: Why not just search on islamqa.info? */}
+      {/* Section 3: Why not just use a site's own search bar? */}
       <section className="mb-10">
         <div className="flex items-center gap-2 mb-4">
           <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">

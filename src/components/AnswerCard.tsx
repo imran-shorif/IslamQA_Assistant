@@ -63,14 +63,15 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
     ? cleanSummary.slice(0, 257) + "..."
     : cleanSummary;
 
-  const sourceUrl = data.sources[0]?.url || "https://islamqa.info";
-  const appUrl = typeof window !== "undefined" ? window.location.href : "https://islamqa.info";
+
+  const appUrl = typeof window !== "undefined" ? window.location.href : "https://search-fatwa.vercel.app";
+  const sourceUrl = data.sources[0]?.url || appUrl;
 
   const getShareLabels = () => {
     if (language === "ar") {
       return {
         q: "السؤال",
-        a: "الجواب (ملخص فتوى الإسلام سؤال وجواب)",
+        a: "الجواب (ملخص Search Fatwa)",
         ref: "مراجع وروابط الفتاوى المباشرة",
         title: `فتوى إسلامية: ${data.question}`,
       };
@@ -78,7 +79,7 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
     if (language === "ur") {
       return {
         q: "سوال",
-        a: "جواب (خلاصہ اسلام سوال و جواب)",
+        a: "جواب (خلاصہ Search Fatwa)",
         ref: "مستند فتاویٰ لنکس و حوالہ جات",
         title: `اسلامی فتویٰ: ${data.question}`,
       };
@@ -86,14 +87,14 @@ export const AnswerCard: React.FC<AnswerCardProps> = ({ data, language = "bn" })
     if (language === "en") {
       return {
         q: "Question",
-        a: "Answer (IslamQA Summary)",
-        ref: "Verified IslamQA References",
+        a: "Answer (Search Fatwa Summary)",
+        ref: "Fatwa References",
         title: `Islamic Fatwa: ${data.question}`,
       };
     }
     return {
       q: "প্রশ্ন",
-      a: "উত্তর (ইসলামকিউএ সারসংক্ষেপ)",
+      a: "উত্তর (Search Fatwa সারসংক্ষেপ)",
       ref: "সরাসরি ফতোয়া রেফারেন্স",
       title: `ইসলামিক ফতোয়া: ${data.question}`,
     };

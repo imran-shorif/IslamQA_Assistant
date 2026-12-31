@@ -1,6 +1,6 @@
 {
-  "name": "IslamQA Assistant",
-  "description": "An AI-powered Islamic Q&A assistant grounded exclusively in verified rulings from islamqa.info with direct source citations.",
+  "name": "Search Fatwa",
+  "description": "An AI-powered Islamic Q&A assistant grounded in fatwas from trusted websites across the schools of thought, with direct source citations.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
