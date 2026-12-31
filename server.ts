@@ -11,9 +11,11 @@ import {
   getApprovedPortalInfo,
   resolveGroundingRedirect,
   isUrlOnDomains,
+  type VerifiedSource,
 } from "./server/linkVerifier";
 import { rateLimit } from "./server/rateLimit";
 import { retrieveEvidence, formatEvidenceForPrompt, loadCorpusIndex } from "./server/retrieval";
+import { renderCitations, repairBengaliScript } from "./server/citations";
 import {
   getPortalsForSelection,
   APPROVED_DOMAINS,
@@ -199,11 +201,13 @@ ${formatEvidenceForPrompt(retrieval!)}
 
 EVIDENCE RULES (these override any conflicting instruction above):
 - Base the ruling and every factual claim ONLY on the evidence passages above. Do not add rulings, Hadith attributions, book names or numbers that are not in the passages.
-- Cite each claim with a markdown link to the exact fatwa URL of the passage it comes from, e.g. [Shariahboard fatwa](https://islamqa.org/hanafi/...). Use only the URLs given above.
+- Cite each claim with the label of the passage it comes from, in square brackets at the end of the sentence: [E1], or [E1, E3] for several. Use only the labels given above, and never use a label as a word in a sentence.
+- Do NOT write any URL, markdown link or references section, and no opening sentence about which portal the answer comes from: the system turns the labels into links and adds the reference list. This replaces the linking rules above.
 - Present each school's position from the fatwas of that school (the madhhab is shown on each passage). If a selected school has no passage above, say plainly that no fatwa from that school was found in the corpus for this question — do not fill it in from memory.
 - Translate faithfully into the answer language, keeping every condition and qualification of the original.
 - If the evidence does not answer part of the question, say so instead of guessing.
-- If the question asks for something specific (a date, an amount, a price, a named scholar's statement, a local event) and no passage states it, the answer is that it was not found: say so in the first sentence and give no ruling. You may add one short line pointing to related fatwas by link, clearly marked as related, but do not explain their rulings.`
+- If the question asks for something specific (a date, an amount, a price, a named scholar's statement, a local event) and no passage states it, the answer is that it was not found: say so in the first sentence and give no ruling. You may add one short line pointing to related fatwas by label, clearly marked as related, but do not explain their rulings.
+- Write every word in the script of the answer language. In a Bengali answer, never put letters of Tamil, Devanagari or any other Indic script inside a word.`
       : "";
 
     const userPrompt = `User Islamic Question:
@@ -214,7 +218,11 @@ Selected Madhhabs / Source Schools: [${selectedSources.join(", ")}]
 Authorized Portals to consult & cite: ${portalsListForPrompt}
 ${hanafiPromptGuidance}${evidenceInstruction}
 
-Provide a well-structured, clear synthesis with detailed evidences, rulings, and cite authentic fatwa references with hyperlinks${hasEvidence ? " to the evidence fatwa pages" : " from the authorized portals"}, and conclude with a clickable References section.`;
+${
+      hasEvidence
+        ? "Provide a well-structured, clear synthesis with detailed evidences and rulings, citing the evidence labels."
+        : "Provide a well-structured, clear synthesis with detailed evidences, rulings, and cite authentic fatwa references with hyperlinks from the authorized portals, and conclude with a clickable References section."
+    }`;
 
     // Free-tier friendly: lightweight Flash-Lite models only
     const modelsToTry = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
@@ -298,108 +306,107 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
       throw lastError || new Error("Failed to process question via Search Fatwa model.");
     }
 
-    const rawAnswerText = response.text || "No response received.";
+    const modelText = response.text || "No response received.";
+    const rawAnswerText = language === "bn" ? repairBengaliScript(modelText) : modelText;
 
-    // Corpus fatwas become references: the ones the answer actually links to,
-    // or all retrieved fatwas when the model cited none of them explicitly.
+    let answer: string;
+    let answerSources: VerifiedSource[];
     if (hasEvidence) {
-      const norm = (u: string) => u.replace(/\/+$/, "").toLowerCase();
-      const answerLower = rawAnswerText.toLowerCase();
-      const cited = retrieval!.fatwas.filter((f) => answerLower.includes(norm(f.url)));
-      for (const f of cited.length > 0 ? cited : retrieval!.fatwas) {
-        candidateSources.push({ title: f.title, url: f.url, questionNo: f.fatwaId, trusted: true, preverified: true });
-      }
-    }
-
-    // Extract grounding sources from Google Search grounding (if present).
-    // Grounding URIs are vertexaisearch redirect links, so resolve each to the real page first,
-    // then keep only pages on the selected madhhab's portals.
-    const selectedDomains = portals.map((p) => p.domain);
-    const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-    const groundedPages = await Promise.all(
-      rawChunks
-        .filter((chunk: any) => chunk?.web?.uri)
-        .map(async (chunk: any) => {
-          const realUrl = await resolveGroundingRedirect(chunk.web.uri);
-          return realUrl ? { url: realUrl, title: chunk.web.title as string | undefined } : null;
-        })
-    );
-    for (const page of groundedPages) {
-      if (!page || !isUrlOnDomains(page.url, selectedDomains)) continue;
-      const match = page.url.match(/\/answers\/(\d+)/);
-      candidateSources.push({
-        title: page.title || `Fatwa Reference`,
-        url: page.url,
-        questionNo: match ? match[1] : undefined,
-        trusted: true,
-      });
-    }
-
-    // Extract any IslamQA.org Hanafi URLs mentioned in text
-    const hanafiUrlRegex = /https?:\/\/(?:www\.)?islamqa\.org\/hanafi\/[a-zA-Z0-9\-_%/]+/gi;
-    let hMatch: RegExpExecArray | null;
-    while ((hMatch = hanafiUrlRegex.exec(rawAnswerText)) !== null) {
-      const portalInfo = getApprovedPortalInfo(hMatch[0], language);
-      candidateSources.push({
-        title: portalInfo ? portalInfo.name : "IslamQA.org Hanafi Fatwa",
-        url: hMatch[0],
-      });
-    }
-
-    // Also extract any IslamQA.info URLs mentioned in text
-    const urlRegex = /https?:\/\/(?:www\.)?islamqa\.info\/(?:[a-z]{2}\/)?answers\/(\d+)(?:\/[a-zA-Z0-9\-_%]+)?/gi;
-    let urlMatch: RegExpExecArray | null;
-    while ((urlMatch = urlRegex.exec(rawAnswerText)) !== null) {
-      candidateSources.push({
-        title: `IslamQA Fatwa #${urlMatch[1]}`,
-        url: urlMatch[0],
-        questionNo: urlMatch[1],
-      });
-    }
-
-    // Also extract any other approved portal URLs mentioned in text
-    for (const domain of APPROVED_DOMAINS) {
-      if (domain === "islamqa.info") continue;
-      const domainRegex = new RegExp(`https?:\\/\\/(?:[a-zA-Z0-9-_.]+\\.)?${domain.replace(/\./g, "\\.")}[a-zA-Z0-9\\-_/%#?&=.]*`, "gi");
-      let dMatch: RegExpExecArray | null;
-      while ((dMatch = domainRegex.exec(rawAnswerText)) !== null) {
-        const foundUrl = dMatch[0].replace(/[.,;:]+$/, "");
-        const portalInfo = getApprovedPortalInfo(foundUrl, language);
+      // Corpus fatwas become references: the ones the answer cites, or all retrieved ones if it cites none
+      ({ answer, sources: answerSources } = await renderCitations(rawAnswerText, retrieval!, language));
+    } else {
+      // Extract grounding sources from Google Search grounding (if present).
+      // Grounding URIs are vertexaisearch redirect links, so resolve each to the real page first,
+      // then keep only pages on the selected madhhab's portals.
+      const selectedDomains = portals.map((p) => p.domain);
+      const rawChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+      const groundedPages = await Promise.all(
+        rawChunks
+          .filter((chunk: any) => chunk?.web?.uri)
+          .map(async (chunk: any) => {
+            const realUrl = await resolveGroundingRedirect(chunk.web.uri);
+            return realUrl ? { url: realUrl, title: chunk.web.title as string | undefined } : null;
+          })
+      );
+      for (const page of groundedPages) {
+        if (!page || !isUrlOnDomains(page.url, selectedDomains)) continue;
+        const match = page.url.match(/\/answers\/(\d+)/);
         candidateSources.push({
-          title: portalInfo ? portalInfo.name : domain,
-          url: foundUrl,
+          title: page.title || `Fatwa Reference`,
+          url: page.url,
+          questionNo: match ? match[1] : undefined,
+          trusted: true,
         });
       }
-    }
 
-    // Also extract any fatwa numbers quoted in text (e.g. ফতোয়া নং ৩৭৭৬১, Fatwa #37761)
-    const fatwaNoRegex = /(?:IslamQA\s*)?(?:ফতোয়া|ফতোয়া|fatwa)s?(?:\s*(?:নং|নম্বর|no\.?|number|#))?\s*\**([০-৯0-9]{2,7})\**/gi;
-    let fnMatch: RegExpExecArray | null;
-    while ((fnMatch = fatwaNoRegex.exec(rawAnswerText)) !== null) {
-      const enId = convertBengaliDigitsToEnglish(fnMatch[1]);
-      candidateSources.push({
-        title: `IslamQA Fatwa #${enId}`,
-        url: `https://islamqa.info/answers/${enId}`,
-        questionNo: enId,
-      });
-    }
+      // Extract any IslamQA.org Hanafi URLs mentioned in text
+      const hanafiUrlRegex = /https?:\/\/(?:www\.)?islamqa\.org\/hanafi\/[a-zA-Z0-9\-_%/]+/gi;
+      let hMatch: RegExpExecArray | null;
+      while ((hMatch = hanafiUrlRegex.exec(rawAnswerText)) !== null) {
+        const portalInfo = getApprovedPortalInfo(hMatch[0], language);
+        candidateSources.push({
+          title: portalInfo ? portalInfo.name : "IslamQA.org Hanafi Fatwa",
+          url: hMatch[0],
+        });
+      }
 
-    // CRITICAL REPAIR STEP:
-    // Run all markdown text and candidate sources through real-time verification & hyperlinking
-    const { sanitizedMarkdown, verifiedSources } = await sanitizeAndVerifyAllLinks(
-      rawAnswerText,
-      candidateSources,
-      fallbackSources,
-      language,
-      question.trim(),
-      selectedSources
-    );
+      // Also extract any IslamQA.info URLs mentioned in text
+      const urlRegex = /https?:\/\/(?:www\.)?islamqa\.info\/(?:[a-z]{2}\/)?answers\/(\d+)(?:\/[a-zA-Z0-9\-_%]+)?/gi;
+      let urlMatch: RegExpExecArray | null;
+      while ((urlMatch = urlRegex.exec(rawAnswerText)) !== null) {
+        candidateSources.push({
+          title: `IslamQA Fatwa #${urlMatch[1]}`,
+          url: urlMatch[0],
+          questionNo: urlMatch[1],
+        });
+      }
+
+      // Also extract any other approved portal URLs mentioned in text
+      for (const domain of APPROVED_DOMAINS) {
+        if (domain === "islamqa.info") continue;
+        const domainRegex = new RegExp(`https?:\\/\\/(?:[a-zA-Z0-9-_.]+\\.)?${domain.replace(/\./g, "\\.")}[a-zA-Z0-9\\-_/%#?&=.]*`, "gi");
+        let dMatch: RegExpExecArray | null;
+        while ((dMatch = domainRegex.exec(rawAnswerText)) !== null) {
+          const foundUrl = dMatch[0].replace(/[.,;:]+$/, "");
+          const portalInfo = getApprovedPortalInfo(foundUrl, language);
+          candidateSources.push({
+            title: portalInfo ? portalInfo.name : domain,
+            url: foundUrl,
+          });
+        }
+      }
+
+      // Also extract any fatwa numbers quoted in text (e.g. ফতোয়া নং ৩৭৭৬১, Fatwa #37761)
+      const fatwaNoRegex = /(?:IslamQA\s*)?(?:ফতোয়া|ফতোয়া|fatwa)s?(?:\s*(?:নং|নম্বর|no\.?|number|#))?\s*\**([০-৯0-9]{2,7})\**/gi;
+      let fnMatch: RegExpExecArray | null;
+      while ((fnMatch = fatwaNoRegex.exec(rawAnswerText)) !== null) {
+        const enId = convertBengaliDigitsToEnglish(fnMatch[1]);
+        candidateSources.push({
+          title: `IslamQA Fatwa #${enId}`,
+          url: `https://islamqa.info/answers/${enId}`,
+          questionNo: enId,
+        });
+      }
+
+      // CRITICAL REPAIR STEP:
+      // Run all markdown text and candidate sources through real-time verification & hyperlinking
+      const { sanitizedMarkdown, verifiedSources } = await sanitizeAndVerifyAllLinks(
+        rawAnswerText,
+        candidateSources,
+        fallbackSources,
+        language,
+        question.trim(),
+        selectedSources
+      );
+      answer = sanitizedMarkdown;
+      answerSources = verifiedSources;
+    }
 
     res.json({
       id: "ans-" + Date.now(),
       question: question.trim(),
-      answer: sanitizedMarkdown,
-      sources: verifiedSources,
+      answer,
+      sources: answerSources,
       timestamp: Date.now(),
       model: `${usedModel} (Search Fatwa Engine)`,
       selectedSources,

@@ -107,7 +107,7 @@ const BROWSER_HEADERS = {
   Accept: "text/html,application/xhtml+xml",
 };
 
-function normalizeUrlForCompare(url: string): string {
+export function normalizeUrlForCompare(url: string): string {
   try {
     const u = new URL(url);
     const host = u.hostname.toLowerCase().replace(/^www\./, "");
@@ -180,7 +180,7 @@ export async function resolveGroundingRedirect(uri: string): Promise<string | nu
  * The model's own references block: a heading (##..####) or a fully bold line that names
  * the references, through the end of the answer. Inline "রেফারেন্স দ্রষ্টব্য:" in body text does not match.
  */
-const MODEL_REFERENCE_SECTION_REGEX =
+export const MODEL_REFERENCE_SECTION_REGEX =
   /(?:^|\n)[ \t]*(?:#{2,4}[^\n]*(?:তথ্যসূত্র|রেফারেন্স|References|Sources)[^\n]*|\*\*[^\n]*(?:তথ্যসূত্র|References|Sources)[^\n]*\*\*:?[ \t]*)(?=\n|$)[\s\S]*$/i;
 
 const pageVerificationCache = new Map<string, { valid: boolean; canonicalUrl?: string; title?: string }>();
@@ -438,6 +438,16 @@ for (const h of HANAFI_ISLAMQA_DATABASE) {
   verificationCache.set(h.slug, successItem);
 }
 
+/** Fatwa title without the site's name; empty when the page has no title of its own. */
+export function cleanIslamQATitle(raw: string): string {
+  return raw
+    .replace(/&amp;/g, "&")
+    .replace(/&#0?39;|&#x27;/gi, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/(?:^|\s+[-|–]\s+)\s*(?:Islam[- ]?QA|Islam Question (?:&|and) Answer|ইসলাম জিজ্ঞাসা ও জবাব|الإسلام سؤال وجواب|اسلام سوال و? ?جواب).*$/i, "")
+    .trim();
+}
+
 /**
  * Checks via HTTP GET whether an IslamQA URL exists and returns HTTP 200.
  * If valid, extracts canonical URL and real article title.
@@ -532,9 +542,10 @@ export async function verifyIslamQAUrl(
   }
 
   for (const testUrl of testUrls) {
+    // The time limit covers the page body too
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
 
       const res = await fetch(testUrl, {
         method: "GET",
@@ -546,27 +557,13 @@ export async function verifyIslamQAUrl(
         redirect: "follow",
       });
 
-      clearTimeout(timeout);
-
       if (res.status === 200) {
         const canonicalUrl = res.url || testUrl;
-        let title = `IslamQA Fatwa #${id}`;
-
-        try {
-          const html = await res.text();
-          const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
-          if (titleMatch && titleMatch[1]) {
-            title = titleMatch[1]
-              .replace(/ - Islam-QA.*$/i, "")
-              .replace(/ - Islam Question & Answer.*$/i, "")
-              .replace(/&amp;/g, "&")
-              .replace(/&#39;/g, "'")
-              .replace(/&quot;/g, '"')
-              .trim();
-          }
-        } catch {
-          // Keep default title if html read fails
-        }
+        // islamqa.info answers 200 with an empty page when a fatwa is not translated into that language;
+        // such a page is titled with the site's name only
+        const html = await res.text();
+        const title = cleanIslamQATitle(html.match(/<title>([^<]+)<\/title>/i)?.[1] || "");
+        if (!title) continue;
 
         const successResult = {
           valid: true,
@@ -584,6 +581,8 @@ export async function verifyIslamQAUrl(
       }
     } catch {
       // Continue to next locale URL
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -819,6 +818,8 @@ export async function sanitizeAndVerifyAllLinks(
   for (const item of stepOneChecks) {
     if (!item) continue;
     const { src, check, targetUrl } = item;
+    // Keep the first, properly titled entry: later candidates only carry the portal's name
+    if (verifiedMap.has(check.canonicalUrl!)) continue;
     const questionNo = "questionNo" in check ? (check as any).questionNo : undefined;
     const portalName = getApprovedPortalInfo(check.canonicalUrl!, langKey)?.name;
     verifiedMap.set(check.canonicalUrl!, {
