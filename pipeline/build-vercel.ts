@@ -11,6 +11,7 @@ import { build as viteBuild } from "vite";
 import { build } from "esbuild";
 import { cpSync, existsSync, linkSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { COUNTRIES_BY_LANGUAGE, LANGUAGE_COOKIE } from "../src/lib/defaultLanguage";
 
 const ROOT = process.cwd();
 const OUT = path.join(ROOT, ".vercel", "output");
@@ -60,5 +61,13 @@ for (const m of ["multilingual-e5-small", "ms-marco-MiniLM-L-6-v2"]) link(path.j
 
 writeFileSync(path.join(FN, "package.json"), JSON.stringify({ type: "module" }));
 writeFileSync(path.join(FN, ".vc-config.json"), JSON.stringify({ runtime: "nodejs24.x", handler: "index.mjs", launcherType: "Nodejs", shouldAddHelpers: false, maxDuration: 120 }, null, 2));
-writeFileSync(path.join(OUT, "config.json"), JSON.stringify({ version: 3, routes: [{ handle: "filesystem" }, { src: "/(?!api/).*", dest: "/index.html" }] }, null, 2));
+
+// Send each visitor's default language with the page, from the country Vercel sees
+const languageRoutes = Object.entries(COUNTRIES_BY_LANGUAGE).map(([language, countries]) => ({
+  src: "/(?!api/|assets/).*",
+  has: [{ type: "header", key: "x-vercel-ip-country", value: `^(${countries.join("|")})$` }],
+  headers: { "set-cookie": `${LANGUAGE_COOKIE}=${language}; Path=/; Max-Age=86400; SameSite=Lax; Secure` },
+  continue: true,
+}));
+writeFileSync(path.join(OUT, "config.json"), JSON.stringify({ version: 3, routes: [...languageRoutes, { handle: "filesystem" }, { src: "/(?!api/).*", dest: "/index.html" }] }, null, 2));
 console.log("built", OUT);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect } from "react";
 import { Header } from "./components/Header";
 import { ComparisonBanner } from "./components/ComparisonBanner";
 import { QuestionInput } from "./components/QuestionInput";
@@ -19,6 +19,7 @@ import {
 import { useTheme } from "./hooks/useTheme";
 import { translations, Language } from "./data/translations";
 import { useAuth } from "./context/AuthContext";
+import { detectDefaultLanguage } from "./lib/defaultLanguage";
 import {
   saveHistoryItemToFirestore,
   fetchUserHistoryFromFirestore,
@@ -29,7 +30,6 @@ import { AlertCircle, ArrowUp, MessageSquarePlus } from "lucide-react";
 
 const STORAGE_KEY = "islamqa_ai_history_v1";
 const LANG_STORAGE_KEY = "islamqa_language_pref";
-const PREV_LANG_STORAGE_KEY = "islamqa_prev_resolved_language";
 
 export default function App() {
   const { currentUser } = useAuth();
@@ -48,7 +48,7 @@ export default function App() {
   const [question, setQuestion] = useState("");
   const [selectedSources, setSelectedSources] = useState<MadhhabCategory[]>(["all"]);
 
-  // Language setting: bn | en | ar | ur
+  // The language the visitor picked, or else the one for their country
   const [language, setLanguage] = useState<Language>(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem(LANG_STORAGE_KEY) as Language;
@@ -56,11 +56,11 @@ export default function App() {
         return saved;
       }
     }
-    return "bn"; // Default base language is Bengali
+    return detectDefaultLanguage();
   });
 
-  // Keep document language and direction (RTL for Arabic and Urdu) in sync
-  useEffect(() => {
+  // Keep document language and direction (RTL for Arabic and Urdu) in sync, before the first paint
+  useLayoutEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.lang = language;
       document.documentElement.dir = language === "ar" || language === "ur" ? "rtl" : "ltr";
