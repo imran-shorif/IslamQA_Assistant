@@ -490,9 +490,9 @@ export async function verifyIslamQAUrl(
     id = convertBengaliDigitsToEnglish(trimmed);
   }
 
-  // Check cache by raw URL or ID + language
-  if (verificationCache.has(trimmed)) {
-    return verificationCache.get(trimmed)!;
+  // Check cache by raw URL or ID, both per language: the same link resolves to a different page in each
+  if (verificationCache.has(`${trimmed}_${preferredLang}`)) {
+    return verificationCache.get(`${trimmed}_${preferredLang}`)!;
   }
   if (id && verificationCache.has(`${id}_${preferredLang}`)) {
     return verificationCache.get(`${id}_${preferredLang}`)!;
@@ -576,9 +576,9 @@ export async function verifyIslamQAUrl(
         };
 
         // Cache result
-        verificationCache.set(trimmed, successResult);
+        verificationCache.set(`${trimmed}_${preferredLang}`, successResult);
         verificationCache.set(`${id}_${preferredLang}`, successResult);
-        verificationCache.set(canonicalUrl, successResult);
+        verificationCache.set(`${canonicalUrl}_${preferredLang}`, successResult);
 
         return successResult;
       }
@@ -589,7 +589,7 @@ export async function verifyIslamQAUrl(
 
   // URL returned 404 or failed on all locales -> Invalid
   const failResult = { valid: false, questionNo: id };
-  verificationCache.set(trimmed, failResult);
+  verificationCache.set(`${trimmed}_${preferredLang}`, failResult);
   verificationCache.set(`${id}_${preferredLang}`, failResult);
   return failResult;
 }
@@ -1055,7 +1055,9 @@ export async function sanitizeAndVerifyAllLinks(
     }
   }
 
-  // Deduplicate verified sources by questionNo (or URL if questionNo not present)
+  // One reference per fatwa. An islamqa.info fatwa has the same number in every language, while our
+  // corpus ids carry a language prefix ("en-207225"), so compare the number in the URL and keep the
+  // page in the answer's language. Numbers are not shared between sites: other pages compare by URL.
   const deduplicatedByQuestion = new Map<string, VerifiedSource>();
   for (const src of verifiedMap.values()) {
     // Final gate: only specific fatwa/article pages on the selected madhhab's portals
@@ -1063,16 +1065,10 @@ export async function sanitizeAndVerifyAllLinks(
       continue;
     }
 
-    const key = src.questionNo || src.url;
-    const existing = deduplicatedByQuestion.get(key);
-    if (!existing) {
-      deduplicatedByQuestion.set(key, src);
-    } else {
-      if (isBengali && src.url.includes("/bn/")) {
-        deduplicatedByQuestion.set(key, src);
-      } else if (!isBengali && src.url.includes("/en/")) {
-        deduplicatedByQuestion.set(key, src);
-      }
+    const islamQaNo = src.url.match(/islamqa\.info\/(?:[a-z]{2}\/)?answers\/(\d+)/i)?.[1];
+    const key = islamQaNo ? `islamqa.info#${islamQaNo}` : normalizeUrlForCompare(src.url);
+    if (!deduplicatedByQuestion.has(key) || (islamQaNo && src.url.includes(`/${langKey}/`))) {
+      deduplicatedByQuestion.set(key, islamQaNo ? { ...src, questionNo: islamQaNo } : src);
     }
   }
 
