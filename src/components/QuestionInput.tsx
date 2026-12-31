@@ -133,13 +133,13 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
         </div>
       </fieldset>
 
-      <div className="px-4 sm:px-6 pb-4 sm:pb-5 flex items-center justify-between gap-2">
+      <div className="px-4 sm:px-6 pb-4 sm:pb-5 flex flex-wrap items-center sm:justify-end gap-2.5 sm:gap-3">
         <button
           type="button"
           id="random-question-btn"
           onClick={handleGenerateRandom}
           disabled={isLoading}
-          className="inline-flex items-center gap-2 h-12 px-3 -ms-3 rounded-xl text-[15px] text-sage-600 dark:text-sage-300 hover:bg-sage-100 dark:hover:bg-sage-800 disabled:opacity-50 transition-colors"
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 h-12 px-2.5 sm:px-6 rounded-xl border-2 border-brand-600 dark:border-brand-400 text-[15px] sm:text-base font-semibold whitespace-nowrap text-brand-700 dark:text-brand-200 hover:bg-brand-50 dark:hover:bg-brand-900 disabled:opacity-50 transition-colors"
         >
           <Shuffle className="w-4 h-4 shrink-0" />
           {t.inputRandom}
@@ -149,7 +149,7 @@ export const QuestionInput: React.FC<QuestionInputProps> = ({
           type="submit"
           id="submit-question-btn"
           disabled={!question.trim() || isLoading}
-          className="inline-flex items-center justify-center gap-2 h-12 px-5 sm:px-7 rounded-xl bg-brand-600 hover:bg-brand-700 dark:hover:bg-brand-500 text-white text-base font-semibold transition-colors disabled:bg-sage-200 disabled:text-sage-500 dark:disabled:bg-sage-800 dark:disabled:text-sage-400 disabled:cursor-not-allowed"
+          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 h-12 px-2.5 sm:px-7 whitespace-nowrap rounded-xl bg-brand-600 hover:bg-brand-700 dark:hover:bg-brand-500 text-white text-[15px] sm:text-base font-semibold transition-colors disabled:bg-sage-200 disabled:text-sage-500 dark:disabled:bg-sage-800 dark:disabled:text-sage-400 disabled:cursor-not-allowed"
         >
           {isLoading ? (
             <Loader2 className="w-[18px] h-[18px] animate-spin" />
