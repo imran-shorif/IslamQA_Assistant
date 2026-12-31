@@ -26,6 +26,7 @@ export function getEmbedder(): Promise<Extractor> {
     extractorPromise = (async () => {
       const { pipeline, env } = await import("@huggingface/transformers");
       env.cacheDir = MODEL_CACHE_DIR;
+      if (process.env.VERCEL) env.allowRemoteModels = false; // models ship with the function
       return (await pipeline("feature-extraction", DENSE_MODEL, { dtype: DENSE_DTYPE })) as unknown as Extractor;
     })();
     extractorPromise.catch(() => (extractorPromise = undefined));
@@ -66,14 +67,17 @@ export interface DenseIndex {
   version: string;
   dim: number;
   count: number;
-  vectors: Float32Array;
+  /** Float32 vectors, or 8-bit codes (value = code * scale) in the hosted copy */
+  vectors: Float32Array | Int8Array;
+  scale?: number;
 }
 
 export async function loadDenseIndex(indexDir: string): Promise<DenseIndex | null> {
   try {
     const meta = JSON.parse(await readFile(path.join(indexDir, "dense.json"), "utf8"));
-    const buf = await readFile(path.join(indexDir, "dense.f32"));
-    const vectors = new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
+    const int8 = meta.vectorType === "int8";
+    const buf = await readFile(path.join(indexDir, int8 ? "dense.i8" : "dense.f32"));
+    const vectors = int8 ? new Int8Array(buf.buffer, buf.byteOffset, buf.byteLength) : new Float32Array(buf.buffer, buf.byteOffset, buf.byteLength / 4);
     if (vectors.length !== meta.count * meta.dim) return null;
     return { ...meta, vectors };
   } catch {
@@ -88,14 +92,14 @@ export function searchDense(
   topK = 30,
   allow?: (docIndex: number) => boolean
 ): { docIndex: number; score: number }[] {
-  const { dim, count, vectors } = index;
+  const { dim, count, vectors, scale = 1 } = index;
   const hits: { docIndex: number; score: number }[] = [];
   for (let d = 0; d < count; d++) {
     if (allow && !allow(d)) continue;
     let s = 0;
     const off = d * dim;
     for (let j = 0; j < dim; j++) s += vectors[off + j] * queryVector[j];
-    hits.push({ docIndex: d, score: s });
+    hits.push({ docIndex: d, score: s * scale });
   }
   hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, topK);

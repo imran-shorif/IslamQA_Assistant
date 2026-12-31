@@ -3,6 +3,7 @@
  * which no longer fits in memory as JSON on an 8 GB machine.
  *
  *   chunk(rowid = docIndex, chunkId, source, madhhab, json)   one ChunkRecord per passage
+ *         (the hosted copy from pipeline/build-deploy-data.ts stores json deflated, as a BLOB)
  *   fts   FTS5 table over the passage's BM25 tokens ("ascii" tokenizer: the text is already our own
  *         normalized tokens joined by spaces, so FTS5 only splits on the spaces)
  *   fts_v fts5vocab over fts: document frequency per term
@@ -13,6 +14,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
+import { inflateRawSync } from "node:zlib";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tokenize } from "./bm25";
 import type { ChunkRecord } from "./chunker";
@@ -47,6 +49,7 @@ export class CorpusDb {
 
   constructor(private dir: string) {
     this.db = new DatabaseSync(path.join(dir, CORPUS_DB_FILE), { readOnly: true });
+    this.db.exec("PRAGMA temp_store = MEMORY");
     this.db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS temp.fts_v USING fts5vocab(main, 'fts', 'row')");
     // count(*) would scan the whole 2 GB chunk table; the builder records the count in meta
     this.count = Number(this.meta("chunks")) || (this.db.prepare("SELECT max(rowid) + 1 n FROM chunk").get() as any).n;
@@ -103,7 +106,7 @@ export class CorpusDb {
     if (!c) {
       const row = this.getStmt.get(i) as any;
       if (!row) throw new Error(`no chunk ${i}`);
-      c = JSON.parse(row.json) as ChunkRecord;
+      c = JSON.parse(typeof row.json === "string" ? row.json : inflateRawSync(row.json).toString("utf8")) as ChunkRecord;
       if (this.cache.size > 5000) this.cache.clear();
       this.cache.set(i, c);
     }

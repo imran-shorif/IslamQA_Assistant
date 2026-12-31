@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 import { rerankScores, loadReranker, RERANK_MODELS, type RerankModelKey } from "../pipeline/lib/rerank";
 import { embedQuery, getEmbedder, loadDenseIndex, rrfFuse, searchDense, RRF_RHO, type DenseIndex } from "../pipeline/lib/dense";
 
-const INDEX_DIR = path.join(process.cwd(), "pipeline", "data", "index");
+const INDEX_DIR = process.env.CORPUS_INDEX_DIR || path.join(process.cwd(), "pipeline", "data", "index");
 
 /** App source keys → madhhab labels used in the corpus URLs */
 const SELECTION_TO_CORPUS_MADHHAB: Record<string, string> = {

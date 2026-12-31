@@ -7,5 +7,7 @@ coverage/
 .env*
 !.env.example
 
+.vercel/
+
 # Collected corpus (raw HTML + cleaned records) stays local
 pipeline/data/

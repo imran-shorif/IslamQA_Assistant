@@ -2,7 +2,6 @@ import express from "express";
 import path from "path";
 import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
-import { createServer as createViteServer } from "vite";
 import { findMatchingFatwa } from "./server/fatwaDatabase";
 import { findTopicalHanafiFatwas } from "./server/hanafiFatwaArchive";
 import {
@@ -13,6 +12,7 @@ import {
   resolveGroundingRedirect,
   isUrlOnDomains,
 } from "./server/linkVerifier";
+import { rateLimit } from "./server/rateLimit";
 import { retrieveEvidence, formatEvidenceForPrompt, loadCorpusIndex } from "./server/retrieval";
 import {
   getPortalsForSelection,
@@ -111,7 +111,7 @@ CRITICAL RULES:
    - Maintain a respectful, humble, and authentic scholarly tone.`;
 }
 
-app.post("/api/ask", async (req, res) => {
+app.post("/api/ask", rateLimit, async (req, res) => {
   const { question = "", language = "bn", sources = ["all"] } = req.body || {};
   const selectedSources: string[] = Array.isArray(sources) && sources.length > 0 ? sources : ["all"];
   const portals = getPortalsForSelection(selectedSources);
@@ -466,6 +466,7 @@ Provide a well-structured, clear synthesis with detailed evidences, rulings, and
 async function startServer() {
   // Vite middleware in development
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -486,4 +487,7 @@ async function startServer() {
   });
 }
 
-startServer();
+// On Vercel the function (pipeline/build-vercel.ts) calls the app itself; the index loads on first use
+if (!process.env.VERCEL) startServer();
+
+export default app;
