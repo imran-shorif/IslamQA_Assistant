@@ -3,7 +3,8 @@
  *   static/                  the Vite build
  *   functions/api/ask.func/  the server bundled to one file, the ONNX runtime for Linux, the two
  *                            small models and the compact index from pipeline/build-deploy-data.ts
- * Then upload it with: vercel deploy --prebuilt   (a preview; add --prod only to publish)
+ * Then upload it with: vercel deploy --prebuilt --archive=tgz   (a preview; add --prod to publish)
+ * (--archive=tgz: single files over 100 MB are refused; on a dropped connection just run it again)
  * Run: node node_modules/tsx/dist/cli.mjs pipeline/build-vercel.ts
  */
 import { build as viteBuild } from "vite";
